@@ -46,6 +46,10 @@ struct RectI {
     int w() const { return r - l; }
     int h() const { return b - t; }
     bool contains(float x, float y) const { return x >= l && x < r && y >= t && y < b; }
+    bool covers(const RectI& other, int tolerance = 0) const {
+        return l <= other.l + tolerance && t <= other.t + tolerance &&
+               r >= other.r - tolerance && b >= other.b - tolerance;
+    }
 };
 
 // Fast PRNG (xorshift32)

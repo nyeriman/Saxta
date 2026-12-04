@@ -59,3 +59,7 @@ Bu ölçmələr render səthlərinin ölçüsünü və proses yükünü əhatə 
 ## Sabit fizika addımı
 
 Qar, qar topları və qarkürüyən maşın 60 Hz simulyasiya addımı ilə işləyir. Gecikmədən sonra bir render dövründə ən çox altı fizika addımı yerinə yetirilir. Deterministik iki saniyəlik sınaqda 15, 30 və 144 FPS girişləri eyni 120 addım, eyni hissəcik sayı, eyni nümunə hissəciyinin mövqeyi və eyni qarkürüyən maşın mövqeyi verdi. Üç saniyəlik gecikmədə altı addım həddi və sıfırlama yoxlanıldı.
+
+## Tam ekranda fasilə
+
+Tam ekran pəncərə və ya oyun üçün Qar yalnız təsirlənən monitorların overlay-lərini gizlədir. Windows təqdimat rejimində bütün səthlər dayandırılır. İki süni monitor sahəsində sınaq build-i Win32 pəncərələrinin görünməsini üç addımda təsdiqlədi: hər ikisi görünür, birinci monitor gizlidir, sonra hər ikisi yenidən görünür. Real oyunun aşkarlanması və fiziki ikinci monitor ayrıca yoxlanmalıdır.

@@ -11,11 +11,9 @@ static bool IsDesktopClass(const wchar_t* cls) {
     return !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW");
 }
 
-struct EnumCtx { World* w; HWND overlay; };
-
 static BOOL CALLBACK EnumWinProc(HWND hwnd, LPARAM lp) {
-    auto* ctx = reinterpret_cast<EnumCtx*>(lp);
-    if (hwnd == ctx->overlay || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return TRUE;
+    auto* world = reinterpret_cast<World*>(lp);
+    if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return TRUE;
 
     int cloaked = 0;  // background UWP windows and windows on other virtual desktops
     if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked)
@@ -41,15 +39,15 @@ static BOOL CALLBACK EnumWinProc(HWND hwnd, LPARAM lp) {
         GetWindowRect(hwnd, &r);
     if (!taskbar && (r.right - r.left < 100 || r.bottom - r.top < 40)) return TRUE;
 
-    const RectI& v = ctx->w->virt;
+    const RectI& v = world->virt;
     WinInfo wi;
     wi.hwnd = hwnd;
     wi.rc = {r.left - v.l, r.top - v.t, r.right - v.l, r.bottom - v.t};
     wi.taskbar = taskbar;
     wi.transient = !taskbar && ((ex & WS_EX_TOOLWINDOW) || !wcscmp(cls, L"Windows.UI.Core.CoreWindow") ||
                                 !wcscmp(cls, L"#32768"));
-    if (taskbar && ctx->w->firstTaskbarZ < 0) ctx->w->firstTaskbarZ = (int)ctx->w->wins.size();
-    ctx->w->wins.push_back(wi);
+    if (taskbar && world->firstTaskbarZ < 0) world->firstTaskbarZ = (int)world->wins.size();
+    world->wins.push_back(wi);
     return TRUE;
 }
 
@@ -101,46 +99,51 @@ static bool IsGameProcess(HWND fg) {
     return cached;
 }
 
-static bool DetectGameOrFullscreen(HWND overlay) {
+static void DetectGameOrFullscreen(World& world) {
     // QUNS_BUSY is not used: Windows also reports it for ordinary borderless apps.
-    QUERY_USER_NOTIFICATION_STATE st;
-    if (SUCCEEDED(SHQueryUserNotificationState(&st)) &&
-        (st == QUNS_RUNNING_D3D_FULL_SCREEN || st == QUNS_PRESENTATION_MODE))
-        return true;
+    QUERY_USER_NOTIFICATION_STATE st = QUNS_ACCEPTS_NOTIFICATIONS;
+    SHQueryUserNotificationState(&st);
+    auto pauseAll = [&] {
+        for (auto& monitor : world.monitors) monitor.gameOrFullscreen = true;
+    };
+    if (st == QUNS_PRESENTATION_MODE) { pauseAll(); return; }
 
     HWND fg = GetForegroundWindow();
-    if (!fg || fg == overlay) return false;
+    if (!fg) { if (st == QUNS_RUNNING_D3D_FULL_SCREEN) pauseAll(); return; }
     DWORD pid = 0;
     GetWindowThreadProcessId(fg, &pid);
-    if (pid == GetCurrentProcessId()) return false;
+    if (pid == GetCurrentProcessId()) return;
     wchar_t cls[96] = {};
     GetClassNameW(fg, cls, 96);
-    if (IsDesktopClass(cls) || IsTaskbarClass(cls)) return false;
+    if (IsDesktopClass(cls) || IsTaskbarClass(cls)) return;
 
     // Window covers the whole monitor (fullscreen or borderless).
     // Maximized windows do not count, including frameless ones like Discord or VS Code:
     // they fill the screen whenever the taskbar auto-hides.
-    RECT r;
-    GetWindowRect(fg, &r);
+    RECT r{};
+    if (!GetWindowRect(fg, &r)) return;
     MONITORINFO mi = {sizeof(mi)};
-    GetMonitorInfoW(MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST), &mi);
+    if (!GetMonitorInfoW(MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST), &mi)) return;
     const RECT& m = mi.rcMonitor;
-    if (!IsZoomed(fg) && r.left <= m.left + 1 && r.top <= m.top + 1 && r.right >= m.right - 1 &&
-        r.bottom >= m.bottom - 1)
-        return true;
+    const RectI foreground{r.left, r.top, r.right, r.bottom};
+    const bool fullscreen = !IsZoomed(fg) && foreground.covers({m.left, m.top, m.right, m.bottom}, 1);
 
     // The game captured the mouse: the cursor is clipped to its window
-    RECT clip;
-    if (GetClipCursor(&clip)) {
-        int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN), vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
-        if (clip.right - clip.left < vw - 2 || clip.bottom - clip.top < vh - 2) return true;
-    }
+    RECT clip{};
+    const bool clipped = GetClipCursor(&clip) &&
+        (clip.right - clip.left < world.virt.w() - 2 || clip.bottom - clip.top < world.virt.h() - 2);
 
-    // Windowed game from a Steam, Epic, GOG or similar folder
-    return IsGameProcess(fg);
+    if (!fullscreen && !clipped && st != QUNS_RUNNING_D3D_FULL_SCREEN && !IsGameProcess(fg)) return;
+    for (auto& monitor : world.monitors) {
+        const auto& bounds = monitor.rc;
+        const int left = bounds.l + world.virt.l, top = bounds.t + world.virt.t;
+        const bool nearest = left == m.left && top == m.top;
+        const bool covered = fullscreen && foreground.covers({left, top, left + bounds.w(), top + bounds.h()}, 1);
+        monitor.gameOrFullscreen = nearest || covered;
+    }
 }
 
-void World::Refresh(HWND overlay) {
+void World::Refresh() {
     virt.l = GetSystemMetrics(SM_XVIRTUALSCREEN);
     virt.t = GetSystemMetrics(SM_YVIRTUALSCREEN);
     virt.r = virt.l + GetSystemMetrics(SM_CXVIRTUALSCREEN);
@@ -149,10 +152,9 @@ void World::Refresh(HWND overlay) {
     wins.clear();
     monitors.clear();
     firstTaskbarZ = -1;
-    EnumCtx ctx{this, overlay};
-    EnumWindows(EnumWinProc, reinterpret_cast<LPARAM>(&ctx));
+    EnumWindows(EnumWinProc, reinterpret_cast<LPARAM>(this));
     EnumDisplayMonitors(nullptr, nullptr, EnumMonProc, reinterpret_cast<LPARAM>(this));
-    gameOrFullscreen = DetectGameOrFullscreen(overlay);
+    DetectGameOrFullscreen(*this);
 }
 
 bool World::LayoutChanged(const World& prev) const {

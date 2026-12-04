@@ -84,6 +84,7 @@ private:
         RectI viewport;
         RECT screen{};
         float scale = 1.0f;
+        bool visible = false;
         Renderer renderer;
     };
 
@@ -299,7 +300,7 @@ void App::Tick() {
         worldTimer_ = 0;
         World previous;
         if (Cfg().windowLights) previous = std::move(world_);
-        world_.Refresh(nullptr);
+        world_.Refresh();
         if (Cfg().windowLights && world_.LayoutChanged(previous)) redraw_ = true;
         if (MonitorsChanged()) {
             reinit_ = true;
@@ -309,24 +310,34 @@ void App::Tick() {
     }
 
     const Settings& c = Cfg();
-    bool active = c.enabled && !(c.pauseFullscreen && world_.gameOrFullscreen);
+    const auto shouldShow = [&](const MonitorInfo& monitor) {
+        return !c.pauseFullscreen || !monitor.gameOrFullscreen;
+    };
+    const bool active = c.enabled && std::any_of(world_.monitors.begin(), world_.monitors.end(), shouldShow);
     if (!active) {  // disabled or a game is running: hide the overlay and free GPU memory
         if (shown_) DestroyOverlays();
         interval_ = 0.25;
         return;
     }
     if (!EnsureOverlays()) { interval_ = 1.0; return; }
-    if (!shown_) {
-        for (const auto& overlay : overlays_) ShowWindow(overlay.hwnd, SW_SHOWNOACTIVATE);
-        shown_ = true;
-        wasIdle_ = false;
+    for (size_t i = 0; i < overlays_.size(); ++i) {
+        auto& overlay = overlays_[i];
+        const bool visible = shouldShow(world_.monitors[i]);
+        if (overlay.visible != visible) {
+            if (!visible && GetCapture() == overlay.hwnd) ReleaseCapture();
+            ShowWindow(overlay.hwnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
+            overlay.visible = visible;
+            redraw_ = true;
+        }
     }
+    shown_ = true;
 
     topmostTimer_ += elapsed;
     if (topmostTimer_ > 2) {  // other topmost windows may have covered us
         topmostTimer_ = 0;
         for (const auto& overlay : overlays_)
-            SetWindowPos(overlay.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            if (overlay.visible)
+                SetWindowPos(overlay.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     }
 
     POINT cur{};
@@ -357,7 +368,7 @@ void App::Tick() {
     if (!idle || !wasIdle_ || redraw_) {
         redraw_ = false;
         for (auto& overlay : overlays_)
-            if (!overlay.renderer.Draw(snow_, world_)) reinit_ = true;
+            if (overlay.visible && !overlay.renderer.Draw(snow_, world_)) reinit_ = true;
     }
     wasIdle_ = idle;
     interval_ = idle && c.intensity == 0 && !playMode_ ? 0.25 : 1.0 / FrameRate();
@@ -397,7 +408,7 @@ int App::Run(bool welcome) {
     if (welcome)
         TrayBalloon(Tr(S_WELCOME_TITLE), Tr(S_WELCOME_TEXT));
 
-    world_.Refresh(nullptr);
+    world_.Refresh();
     snow_.SetScale(PrimaryScale());
     snow_.Sync(world_);
     reinit_ = true;
