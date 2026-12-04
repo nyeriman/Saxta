@@ -40,6 +40,9 @@ constexpr wchar_t kMutexName[]   = L"Local\\Qar.SingleInstance";
 
 struct RectI {
     int l = 0, t = 0, r = 0, b = 0;
+    bool operator==(const RectI& other) const {
+        return l == other.l && t == other.t && r == other.r && b == other.b;
+    }
     int w() const { return r - l; }
     int h() const { return b - t; }
     bool contains(float x, float y) const { return x >= l && x < r && y >= t && y < b; }

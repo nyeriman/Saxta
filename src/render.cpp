@@ -1,15 +1,11 @@
 #include "render.h"
 
-bool Renderer::Init(HWND hwnd, int width, int height, float scale) {
+bool Renderer::Init(HWND hwnd, ID3D11Device* device, const RectI& viewport, float scale) {
     Shutdown();
     scale_ = scale;
-    UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
-    HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, nullptr, 0,
-                                   D3D11_SDK_VERSION, &d3d_, nullptr, nullptr);
-    if (FAILED(hr))
-        hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags, nullptr, 0,
-                               D3D11_SDK_VERSION, &d3d_, nullptr, nullptr);
-    if (FAILED(hr)) return false;
+    d3d_ = device;
+    viewport_ = viewport;
+    transform_ = D2D1::Matrix3x2F::Translation((float)-viewport.l, (float)-viewport.t);
 
     ComPtr<IDXGIDevice> dxgiDevice;
     ComPtr<IDXGIFactory2> dxgiFactory;
@@ -17,8 +13,8 @@ bool Renderer::Init(HWND hwnd, int width, int height, float scale) {
     if (FAILED(CreateDXGIFactory2(0, IID_PPV_ARGS(&dxgiFactory)))) return false;
 
     DXGI_SWAP_CHAIN_DESC1 sd = {};
-    sd.Width = width;
-    sd.Height = height;
+    sd.Width = viewport.w();
+    sd.Height = viewport.h();
     sd.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
     sd.SampleDesc.Count = 1;
     sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
@@ -231,9 +227,10 @@ void Renderer::DrawPiles(const Snow& snow) {
 }
 
 void Renderer::DrawFlakes(const Snow& snow, const World& world, bool behind) {
-    const D2D1_MATRIX_3X2_F identity = D2D1::Matrix3x2F::Identity();
     const bool falling = Cfg().showFalling;
     for (const Flake& f : snow.flakes) {
+        if (f.x + f.size < viewport_.l || f.x - f.size > viewport_.r ||
+            f.y + f.size < viewport_.t || f.y - f.size > viewport_.b) continue;
         if (!falling && (f.kind == FLAKE_DOT || f.kind == FLAKE_CRYSTAL)) continue;  // only drifts are shown
         if (behind) {  // "behind windows" mode: hide flakes covered by a window
             bool hidden = false;
@@ -246,10 +243,10 @@ void Renderer::DrawFlakes(const Snow& snow, const World& world, bool behind) {
             float r = f.size * 0.5f;
             float tumble = 0.55f + 0.45f * std::fabs(std::cos(f.rot * 0.7f + f.phase));
             dc_->SetTransform(D2D1::Matrix3x2F::Scale(tumble, 1, {f.x, f.y}) *
-                              D2D1::Matrix3x2F::Rotation(f.rot * 57.29578f, {f.x, f.y}));
+                              D2D1::Matrix3x2F::Rotation(f.rot * 57.29578f, {f.x, f.y}) * transform_);
             dc_->DrawBitmap(crystals_[f.variant % kCrystalVariants].Get(),
                             D2D1::RectF(f.x - r, f.y - r, f.x + r, f.y + r), f.alpha, D2D1_INTERPOLATION_MODE_LINEAR);
-            dc_->SetTransform(identity);
+            dc_->SetTransform(transform_);
         } else {
             float r = f.size * 0.8f;
             dc_->DrawBitmap(dot_.Get(), D2D1::RectF(f.x - r, f.y - r, f.x + r, f.y + r), f.alpha,
@@ -261,12 +258,10 @@ void Renderer::DrawFlakes(const Snow& snow, const World& world, bool behind) {
 bool Renderer::Draw(const Snow& snow, const World& world) {
     if (!dc_) return false;
     dc_->BeginDraw();
-    dc_->SetTransform(D2D1::Matrix3x2F::Identity());
+    dc_->SetTransform(transform_);
     dc_->Clear(D2D1::ColorF(0, 0, 0, 0));
     DrawPiles(snow);
     DrawFlakes(snow, world, Cfg().mode == MODE_BEHIND);
     HRESULT hr = dc_->EndDraw();
-    if (hr == D2DERR_RECREATE_TARGET) return false;
-    hr = swap_->Present(1, 0);
-    return !(hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET);
+    return SUCCEEDED(hr) && SUCCEEDED(swap_->Present(1, 0));
 }

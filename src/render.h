@@ -9,7 +9,7 @@
 // Draws snow into a transparent window with Direct2D + DirectComposition (on the GPU)
 class Renderer {
 public:
-    bool Init(HWND hwnd, int width, int height, float scale);
+    bool Init(HWND hwnd, ID3D11Device* device, const RectI& viewport, float scale);
     void Shutdown();
     bool Ready() const { return dc_ != nullptr; }
     // false: device lost, call Init again
@@ -34,4 +34,6 @@ private:
     ComPtr<ID2D1SolidColorBrush> outline_;
     ComPtr<ID2D1LinearGradientBrush> fill_;
     float scale_ = 1.0f;
+    RectI viewport_;
+    D2D1_MATRIX_3X2_F transform_ = D2D1::Matrix3x2F::Identity();
 };

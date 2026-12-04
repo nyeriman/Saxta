@@ -27,3 +27,9 @@ if ($LASTEXITCODE -ne 0) { throw 'LayerSnow build failed' }
 - Müvəqqəti build-də WARP ehtiyat yolu söndürüldü və ilk uğurlu `Present` çağırışından sonra DXGI adapteri qeydə alındı. Nəticə `Present=S_OK`, `NVIDIA GeForce RTX 4070 SUPER`, vendor `10DE`, device `2783` oldu. Upstream iş ağacı təmiz qaldı.
 - `WindowFromPoint` eyni ekran nöqtəsində LayerSnow açılmazdan əvvəl sınaq pəncərəsini qaytardı. Overlay açıldıqdan sonra həmin sınaq pəncərəsini qaytarmadı. Bu yoxlama real klik göndərmirdi. Klikin çatmasını ayrıca `WM_LBUTTONDOWN` müşahidəsi ilə yoxlamaq lazımdır.
 - Vizual şəffaflıq və qarın görünüşü hələ yoxlanmayıb.
+
+## Monitor başına render səthi
+
+Qar ortaq D3D11 cihazı və simulyasiya ilə hər monitor üçün ayrıca overlay və swap chain yaradır. Render virtual masaüstü koordinatlarını monitorun lokal koordinatlarına çevirir. Ekran düzülüşü və ya DPI dəyişdikdə səthlər yenidən yaradılır. Overlay `WM_NCHITTEST` üçün `HTTRANSPARENT` qaytarır.
+
+Mövcud 2560×1440 monitorla `/portable` sınağında görünən overlay-in sərhədləri monitorla tam üst-üstə düşdü və `HTTRANSPARENT` cavabı təsdiqləndi. Fiziki ikinci monitor, fərqli DPI, qoşub-ayırma və altdakı tətbiqə real klik çatması ayrıca sınaq tələb edir.

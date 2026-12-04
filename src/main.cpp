@@ -11,6 +11,7 @@
 #include <shellscalingapi.h>
 
 static HINSTANCE g_inst;
+static constexpr wchar_t kOverlayClass[] = L"Qar.Overlay";
 HINSTANCE AppInstance() { return g_inst; }
 
 std::wstring ExePath() {
@@ -69,14 +70,23 @@ private:
     LRESULT HandleMsg(HWND, UINT, WPARAM, LPARAM);
     void Tick();
     void HandleCmd(int cmd);
-    void PlaceOverlay();
-    bool EnsureRenderer();
+    void DestroyOverlays();
+    bool EnsureOverlays();
+    bool MonitorsChanged() const;
 
-    HWND msgWnd_ = nullptr, overlay_ = nullptr;
+    struct Overlay {
+        HWND hwnd = nullptr;
+        RectI viewport;
+        RECT screen{};
+        float scale = 1.0f;
+        Renderer renderer;
+    };
+
+    HWND msgWnd_ = nullptr;
     World world_;
     Snow snow_;
-    Renderer renderer_;
-    RectI overlayRect_;
+    ComPtr<ID3D11Device> device_;
+    std::vector<Overlay> overlays_;
     UINT taskbarCreated_ = 0;
     bool running_ = true, shown_ = false, wasIdle_ = false, reinit_ = false;
     double interval_ = 1.0 / 30, worldTimer_ = 1, topmostTimer_ = 0;
@@ -116,7 +126,7 @@ LRESULT App::HandleMsg(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_TIMER:
         if (wp == kModalTimer) Tick();
         return 0;
-    case WM_DISPLAYCHANGE:    reinit_ = true; return 0;
+    case WM_DISPLAYCHANGE:    g_worldDirty = true; reinit_ = true; return 0;
     case WM_QUERYENDSESSION:  SaveSettings(); return TRUE;
     case WM_CLOSE:            running_ = false; return 0;
     }
@@ -131,19 +141,59 @@ void App::HandleCmd(int cmd) {
     }
 }
 
-void App::PlaceOverlay() {
-    overlayRect_ = world_.virt;
-    SetWindowPos(overlay_, HWND_TOPMOST, overlayRect_.l, overlayRect_.t, overlayRect_.w(), overlayRect_.h(),
-                 SWP_NOACTIVATE);
+void App::DestroyOverlays() {
+    for (auto& overlay : overlays_) {
+        overlay.renderer.Shutdown();
+        if (overlay.hwnd) DestroyWindow(overlay.hwnd);
+    }
+    overlays_.clear();
+    device_.Reset();
+    shown_ = false;
 }
 
-bool App::EnsureRenderer() {
-    if (renderer_.Ready() && !reinit_) return true;
+bool App::MonitorsChanged() const {
+    if (overlays_.size() != world_.monitors.size()) return true;
+    for (size_t i = 0; i < overlays_.size(); ++i) {
+        const auto& overlay = overlays_[i];
+        const auto& monitor = world_.monitors[i];
+        if (!(overlay.viewport == monitor.rc) || overlay.scale != monitor.scale ||
+            overlay.screen.left != world_.virt.l + monitor.rc.l ||
+            overlay.screen.top != world_.virt.t + monitor.rc.t) return true;
+    }
+    return false;
+}
+
+bool App::EnsureOverlays() {
+    if (!overlays_.empty() && !reinit_) return true;
+    DestroyOverlays();
+    if (world_.monitors.empty()) return false;
+    auto createDevice = [&](D3D_DRIVER_TYPE type) {
+        return D3D11CreateDevice(nullptr, type, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                                 nullptr, 0, D3D11_SDK_VERSION, &device_, nullptr, nullptr);
+    };
+    if (FAILED(createDevice(D3D_DRIVER_TYPE_HARDWARE)) && FAILED(createDevice(D3D_DRIVER_TYPE_WARP))) return false;
+    overlays_.reserve(world_.monitors.size());
+    for (const auto& monitor : world_.monitors) {
+        auto& overlay = overlays_.emplace_back();
+        overlay.viewport = monitor.rc;
+        overlay.scale = monitor.scale;
+        const auto& rc = monitor.rc;
+        overlay.screen = {world_.virt.l + rc.l, world_.virt.t + rc.t,
+                          world_.virt.l + rc.r, world_.virt.t + rc.b};
+        overlay.hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TRANSPARENT |
+                                       WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP,
+                                       kOverlayClass, L"", WS_POPUP, overlay.screen.left, overlay.screen.top,
+                                       rc.w(), rc.h(), nullptr, nullptr, g_inst, nullptr);
+        if (!overlay.hwnd || !SetLayeredWindowAttributes(overlay.hwnd, 0, 255, LWA_ALPHA) ||
+            !overlay.renderer.Init(overlay.hwnd, device_.Get(), rc, monitor.scale)) {
+            DestroyOverlays();
+            return false;
+        }
+        BOOL excluded = TRUE;
+        DwmSetWindowAttribute(overlay.hwnd, DWMWA_EXCLUDED_FROM_PEEK, &excluded, sizeof(excluded));
+    }
     reinit_ = false;
-    float scale = PrimaryScale();
-    snow_.SetScale(scale);
-    PlaceOverlay();
-    return renderer_.Init(overlay_, overlayRect_.w(), overlayRect_.h(), scale);
+    return true;
 }
 
 void App::Tick() {
@@ -156,27 +206,24 @@ void App::Tick() {
     if (g_worldDirty || worldTimer_ >= 0.25) {  // on window events, plus a fallback poll 4 times a second
         g_worldDirty = false;
         worldTimer_ = 0;
-        world_.Refresh(overlay_);
-        const RectI& v = world_.virt;
-        if (v.l != overlayRect_.l || v.t != overlayRect_.t || v.r != overlayRect_.r || v.b != overlayRect_.b)
+        world_.Refresh(nullptr);
+        if (MonitorsChanged()) {
             reinit_ = true;
+            snow_.SetScale(PrimaryScale());
+        }
         snow_.Sync(world_);
     }
 
     const Settings& c = Cfg();
     bool active = c.enabled && !(c.pauseFullscreen && world_.gameOrFullscreen);
     if (!active) {  // disabled or a game is running: hide the overlay and free GPU memory
-        if (shown_) {
-            ShowWindow(overlay_, SW_HIDE);
-            renderer_.Shutdown();
-            shown_ = false;
-        }
+        if (shown_) DestroyOverlays();
         interval_ = 0.25;
         return;
     }
-    if (!EnsureRenderer()) { interval_ = 1.0; return; }
+    if (!EnsureOverlays()) { interval_ = 1.0; return; }
     if (!shown_) {
-        ShowWindow(overlay_, SW_SHOWNOACTIVATE);
+        for (const auto& overlay : overlays_) ShowWindow(overlay.hwnd, SW_SHOWNOACTIVATE);
         shown_ = true;
         wasIdle_ = false;
     }
@@ -184,10 +231,11 @@ void App::Tick() {
     topmostTimer_ += dt;
     if (topmostTimer_ > 2) {  // other topmost windows may have covered us
         topmostTimer_ = 0;
-        SetWindowPos(overlay_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        for (const auto& overlay : overlays_)
+            SetWindowPos(overlay.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     }
 
-    POINT cur;
+    POINT cur{};
     bool cv = GetCursorPos(&cur) != 0;
     cur.x -= world_.virt.l;
     cur.y -= world_.virt.t;
@@ -195,7 +243,8 @@ void App::Tick() {
 
     bool idle = snow_.Idle();
     if (!idle || !wasIdle_) {
-        if (!renderer_.Draw(snow_, world_)) reinit_ = true;
+        for (auto& overlay : overlays_)
+            if (!overlay.renderer.Draw(snow_, world_)) reinit_ = true;
     }
     wasIdle_ = idle;
     interval_ = idle && c.intensity == 0 ? 0.25 : 1.0 / std::max(15, c.fps);
@@ -213,18 +262,17 @@ int App::Run(bool welcome) {
     msgWnd_ = CreateWindowExW(0, kMsgWndClass, APP_NAME, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, g_inst, nullptr);
 
     WNDCLASSEXW oc = {sizeof(oc)};
-    oc.lpfnWndProc = DefWindowProcW;
+    oc.lpfnWndProc = [](HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) -> LRESULT {
+        if (msg == WM_DPICHANGED) g_worldDirty = true;
+        if (msg == WM_NCHITTEST) return HTTRANSPARENT;
+        return DefWindowProcW(hwnd, msg, wp, lp);
+    };
     oc.hInstance = g_inst;
-    oc.lpszClassName = L"Qar.Overlay";
-    RegisterClassExW(&oc);
-    // Transparent topmost window: clicks pass through, hidden from Alt+Tab and the taskbar
-    overlay_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TRANSPARENT |
-                                   WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP,
-                               oc.lpszClassName, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, g_inst, nullptr);
-    if (!msgWnd_ || !overlay_) return 1;
-    SetLayeredWindowAttributes(overlay_, 0, 255, LWA_ALPHA);
-    BOOL excl = TRUE;
-    DwmSetWindowAttribute(overlay_, DWMWA_EXCLUDED_FROM_PEEK, &excl, sizeof(excl));
+    oc.lpszClassName = kOverlayClass;
+    if (!msgWnd_ || !RegisterClassExW(&oc)) {
+        if (msgWnd_) DestroyWindow(msgWnd_);
+        return 1;
+    }
 
     taskbarCreated_ = RegisterWindowMessageW(L"TaskbarCreated");
     // When started as administrator, UIPI drops messages from non-elevated processes:
@@ -235,7 +283,7 @@ int App::Run(bool welcome) {
     if (welcome)
         TrayBalloon(Tr(S_WELCOME_TITLE), Tr(S_WELCOME_TEXT));
 
-    world_.Refresh(overlay_);
+    world_.Refresh(nullptr);
     snow_.SetScale(PrimaryScale());
     snow_.Sync(world_);
     reinit_ = true;
@@ -274,9 +322,8 @@ int App::Run(bool welcome) {
     for (HWINEVENTHOOK h : hooks) UnhookWinEvent(h);
     if (HWND sw = SettingsWindow()) DestroyWindow(sw);
     TrayRemove();
-    renderer_.Shutdown();
+    DestroyOverlays();
     CloseHandle(timer);
-    DestroyWindow(overlay_);
     DestroyWindow(msgWnd_);
     g_app = nullptr;
     return 0;
