@@ -64,6 +64,8 @@ Qar, qar topları və qarkürüyən maşın 60 Hz simulyasiya addımı ilə işl
 
 Toqquşma sınaqları bir addımda keçilən səthlərdən ilk görünən səthin seçilməsini, dənə addımın sonunda artıq pəncərə kənarından çıxmış olsa belə təmasın tapılmasını, örtülmüş yığının keçilməsini və eyni hündürlükdə ön səthin seçilməsini təsdiqlədi.
 
+Qar topu üçün sınaq build-i tray əmrini və overlay pəncərəsinin sol klik, sürükləmə, buraxma və sağ klik Win32 mesajlarını işlətdi. Pəncərə siçanı tutdu, topun kütləsi və mövqeyi dəyişdi, buraxıldıqda top düşməyə başladı, sağ klikdən sonra `HTTRANSPARENT` və `WS_EX_TRANSPARENT` bərpa olundu. Mesajlar avtomatik göndərildi. Fiziki siçanla sürükləmə ayrıca yoxlanmalıdır.
+
 ## Tam ekranda fasilə
 
 Tam ekran pəncərə və ya oyun üçün Qar yalnız təsirlənən monitorların overlay-lərini gizlədir. Windows təqdimat rejimində bütün səthlər dayandırılır. İki süni monitor sahəsində sınaq build-i Win32 pəncərələrinin görünməsini üç addımda təsdiqlədi: hər ikisi görünür, birinci monitor gizlidir, sonra hər ikisi yenidən görünür. 2560×1440 fiziki monitorda sınaq pəncərəsi çərçivəsiz tam ekrana keçəndə qar dayandı və pəncərə normal ölçüyə qayıdanda bərpa olundu. Real oyunun aşkarlanması və fiziki ikinci monitor ayrıca yoxlanmalıdır.
