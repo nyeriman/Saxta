@@ -182,6 +182,8 @@ void ShowSettingsWindow(HWND notify) {
     const float lightsY = y1 + 48 + 4 * 32;
     p.AddToggle({40, lightsY, 430, lightsY + 28}, Tr(S_WINDOW_LIGHTS),
                 gb(&Settings::windowLights), sb(&Settings::windowLights));
+    p.AddToggle({460, lightsY, 850, lightsY + 28}, Tr(S_ENERGY_SAVER),
+                gb(&Settings::energySaver), sb(&Settings::energySaver));
 
     const float fy = y1 + 216 + 14;
     p.AddButton({20, fy, 196, fy + 38}, Tr(S_SHAKE), BTN_SHAKE);

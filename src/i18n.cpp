@@ -122,6 +122,7 @@ static const wchar_t* const kText[][LANG_COUNT] = {
     {L"Run snowplow", L"Запустить снегоочиститель", L"Запустити снігоочисник", L"Pornește plugul de zăpadă"},
     {L"Decorative window lights", L"Гирлянды на окнах", L"Гірлянди на вікнах", L"Lumini decorative la ferestre"},
     {L"Toggle snowball mode", L"Режим снежков", L"Режим сніжок", L"Modul bulgări de zăpadă"},
+    {L"Energy saver (15 FPS)", L"Экономия энергии (15 FPS)", L"Енергозбереження (15 FPS)", L"Economie de energie (15 FPS)"},
 };
 static_assert(sizeof(kText) / sizeof(kText[0]) == S_COUNT, "translation rows must match enum Str");
 

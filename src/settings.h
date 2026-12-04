@@ -25,6 +25,7 @@ struct Settings {
     bool cursorKnock     = true;
     int  cursorRadius    = 26;   // px
     bool pauseFullscreen = true;
+    bool energySaver    = false;
     int  fps             = 30;   // 15..144
     int  lang            = -1;   // -1: Windows UI language, otherwise Lang
 };

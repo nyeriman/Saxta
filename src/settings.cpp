@@ -45,6 +45,7 @@ static std::vector<Field> Fields(Settings& s) {
         {L"cursorKnock", nullptr, &s.cursorKnock, 0, 1},
         {L"cursorRadius", &s.cursorRadius, nullptr, 8, 80},
         {L"pauseFullscreen", nullptr, &s.pauseFullscreen, 0, 1},
+        {L"energySaver", nullptr, &s.energySaver, 0, 1},
         {L"fps", &s.fps, nullptr, 15, 144},
         {L"lang", &s.lang, nullptr, -1, 3},
     };

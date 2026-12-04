@@ -9,6 +9,7 @@
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <shellscalingapi.h>
+#include <cstring>
 
 static HINSTANCE g_inst;
 static constexpr wchar_t kOverlayClass[] = L"Qar.Overlay";
@@ -75,6 +76,7 @@ private:
     bool EnsureOverlays();
     bool MonitorsChanged() const;
     void SetPlayMode(bool enable);
+    int FrameRate() const;
 
     struct Overlay {
         HWND hwnd = nullptr;
@@ -93,6 +95,7 @@ private:
     bool running_ = true, shown_ = false, wasIdle_ = false, reinit_ = false;
     bool redraw_ = true;
     bool playMode_ = false;
+    bool displayOn_ = true;
     double interval_ = 1.0 / 30, worldTimer_ = 1, topmostTimer_ = 0;
     LARGE_INTEGER freq_{}, last_{};
 };
@@ -149,6 +152,11 @@ void App::SetPlayMode(bool enable) {
     }
 }
 
+int App::FrameRate() const {
+    if (Cfg().energySaver) return 15;
+    return std::max(playMode_ ? 30 : 15, Cfg().fps);
+}
+
 LRESULT App::HandleMsg(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == taskbarCreated_ && taskbarCreated_) {  // Explorer restarted: add the tray icon again
         TrayAdd(msgWnd_);
@@ -173,13 +181,28 @@ LRESULT App::HandleMsg(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_RELOADUI:     ReloadUi(); return 0;
     case WM_APP_MODALLOOP:
         // Dragging a window runs a modal loop that starves our main loop; keep ticking from WM_TIMER meanwhile.
-        if (wp) SetTimer(hwnd, kModalTimer, 1000 / std::max(15, Cfg().fps), nullptr);
+        if (wp && displayOn_) SetTimer(hwnd, kModalTimer, 1000 / FrameRate(), nullptr);
         else KillTimer(hwnd, kModalTimer);
         return 0;
     case WM_TIMER:
         if (wp == kModalTimer) Tick();
         return 0;
     case WM_DISPLAYCHANGE:    g_worldDirty = true; reinit_ = true; return 0;
+    case WM_POWERBROADCAST:
+        if (wp == PBT_POWERSETTINGCHANGE && lp) {
+            const auto* setting = reinterpret_cast<const POWERBROADCAST_SETTING*>(lp);
+            if (IsEqualGUID(setting->PowerSetting, GUID_SESSION_DISPLAY_STATUS) && setting->DataLength == sizeof(DWORD)) {
+                DWORD state;
+                std::memcpy(&state, setting->Data, sizeof(state));
+                displayOn_ = state != 0;
+                if (displayOn_) g_worldDirty = true;
+                else {
+                    KillTimer(hwnd, kModalTimer);
+                    DestroyOverlays();
+                }
+            }
+        }
+        return TRUE;
     case WM_QUERYENDSESSION:  SaveSettings(); return TRUE;
     case WM_CLOSE:            running_ = false; return 0;
     }
@@ -258,6 +281,11 @@ void App::Tick() {
     float dt = std::min(0.1f, (float)(now.QuadPart - last_.QuadPart) / freq_.QuadPart);
     last_ = now;
 
+    if (!displayOn_) {
+        interval_ = 1.0;
+        return;
+    }
+
     worldTimer_ += dt;
     if (g_worldDirty || worldTimer_ >= 0.25) {  // on window events, plus a fallback poll 4 times a second
         g_worldDirty = false;
@@ -310,9 +338,8 @@ void App::Tick() {
             if (!overlay.renderer.Draw(snow_, world_)) reinit_ = true;
     }
     wasIdle_ = idle;
-    interval_ = idle && c.intensity == 0 ? 0.25 : 1.0 / std::max(15, c.fps);
+    interval_ = idle && c.intensity == 0 && !playMode_ ? 0.25 : 1.0 / FrameRate();
     if (!idle && !plowing && !ballsMoving && !playMode_ && !snow_.VisibleMotion()) interval_ = std::max(interval_, 0.1);
-    if (playMode_) interval_ = std::min(interval_, 1.0 / 30);
 }
 
 int App::Run(bool welcome) {
@@ -341,6 +368,8 @@ int App::Run(bool welcome) {
     for (UINT m : {(UINT)WM_APP_TRAY, (UINT)WM_APP_SHOWSETTINGS, (UINT)WM_CLOSE, taskbarCreated_})
         ChangeWindowMessageFilterEx(msgWnd_, m, MSGFLT_ALLOW, nullptr);
     TrayAdd(msgWnd_);
+    const HPOWERNOTIFY displayNotification = RegisterPowerSettingNotification(
+        msgWnd_, &GUID_SESSION_DISPLAY_STATUS, DEVICE_NOTIFY_WINDOW_HANDLE);
     RegisterHotKey(msgWnd_, kPlowHotkey, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'P');
     RegisterHotKey(msgWnd_, kPlayHotkey, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'B');
     if (welcome)
@@ -385,6 +414,7 @@ int App::Run(bool welcome) {
     for (HWINEVENTHOOK h : hooks) UnhookWinEvent(h);
     if (HWND sw = SettingsWindow()) DestroyWindow(sw);
     TrayRemove();
+    if (displayNotification) UnregisterPowerSettingNotification(displayNotification);
     UnregisterHotKey(msgWnd_, kPlowHotkey);
     UnregisterHotKey(msgWnd_, kPlayHotkey);
     DestroyOverlays();
