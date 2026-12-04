@@ -15,3 +15,9 @@ Windows 10 və 11 üçün interaktiv masaüstü effektləri tətbiqi. İlk effek
 `stage-1` araşdırma mərhələsinin sonunu göstərir. İlk quraşdırıla bilən alpha üçün `v0.1.0`, alpha düzəlişləri üçün `v0.1.1` kimi tag-lər istifadə edilir. Buraxılış qeydlərində istifadəçi üçün görünən dəyişiklikləri və məlum məhdudiyyətləri qeyd et.
 
 `research/upstream/` içindəki klonlar yerli araşdırma üçündür. URL-lər və dəqiq commit-lər texniki araşdırmada qeyd olunub. Tətbiqə götürülən upstream kodla birlikdə müvafiq MIT lisenziyası və müəlliflik bildirişi saxlanmalıdır.
+
+## Mənbədən yığmaq
+
+LayerSnow `f31ec8e` bazası `src/` və `res/` qovluqlarındadır. [MIT lisenziyası](LICENSE-LayerSnow) repozitoriyada saxlanılır.
+
+Portativ LLVM-MinGW yolunu `build.ps1` skriptinə `-Toolchain` ilə ver və layihə kökündən `./build.ps1` çalışdır. Standart alət yolu [build sınağında](research/stage-2-build.md) göstərilib. Çıxış faylı `build/qar/Qar-Setup.exe`-dir.
