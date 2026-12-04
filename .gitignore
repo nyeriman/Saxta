@@ -1,0 +1,8 @@
+# Local upstream checkouts
+/research/upstream/
+
+# Local build output and Visual Studio state
+/.vs/
+/build/
+/out/
+/dist/

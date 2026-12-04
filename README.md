@@ -1,0 +1,17 @@
+# Interactive Windows Desktop
+
+Windows 10 və 11 üçün interaktiv masaüstü effektləri tətbiqi. İlk effekt pəncərələrin və taskbar-ın üzərində yığılan, kursorla hərəkətə gətirilə bilən qardır.
+
+**Cari vəziyyət.** Stage 1 tamamlanıb. Tətbiq kodunun hazırlanması Stage 2-də başlayır. Texniki baza kimi LayerSnow-un C++17/Win32 nüvəsi və D3D11, Direct2D, DirectComposition render yolu seçilib.
+
+- [Yol xəritəsi](ROADMAP.md)
+- [Texniki araşdırma və sınaq nəticələri](research/stage-1.md)
+- [Layihədə işləmək üçün qısa qaydalar](AGENTS.md)
+
+## Git və versiyalar
+
+`main` əsas iş tarixçəsidir. Hər işlək addımı qısa və aydın commit ilə qeyd et. Bir neçə commit tələb edən dəyişiklik üçün qısaömürlü branch aç və yoxlamadan sonra `main`-ə birləşdir.
+
+`stage-1` araşdırma mərhələsinin sonunu göstərir. İlk quraşdırıla bilən alpha üçün `v0.1.0`, alpha düzəlişləri üçün `v0.1.1` kimi tag-lər istifadə edilir. Buraxılış qeydlərində istifadəçi üçün görünən dəyişiklikləri və məlum məhdudiyyətləri qeyd et.
+
+`research/upstream/` içindəki klonlar yerli araşdırma üçündür. URL-lər və dəqiq commit-lər texniki araşdırmada qeyd olunub. Tətbiqə götürülən upstream kodla birlikdə müvafiq MIT lisenziyası və müəlliflik bildirişi saxlanmalıdır.
