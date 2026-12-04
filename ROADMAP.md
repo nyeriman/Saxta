@@ -8,8 +8,9 @@
 | **4 · UI və optimizasiya** | Tray, effekt ayarları, tam ekranda fasilə və enerji qənaəti. | 1080p, 4K və iki monitor ssenarilərində kadr vaxtı və resurs istifadəsi ölçülür. |
 | **5 · Alpha** | Quraşdırma paketi, qısa istifadə təlimatı və `v0.1.0` tag-i. | Windows 10 və 11-də quraşdırma, işəsalma və silmə yoxlanır. |
 
-## Növbəti addım
+## Alpha yoxlamaları
 
-1. ✓ LayerSnow-u mənbədən yığ və overlay pəncərəsinin açıldığını yoxla. [Build və Win32 sınağı](research/stage-2-build.md)
-2. ✓ D3D11 `Present` çağırışını hardware adapterdə təsdiqlə. Bir monitorda qarın şəffaf fonda görünüşünü və real kliklərin altdakı tətbiqə çatmasını ayrıca yoxla.
-3. Pəncərə izləmə, toqquşma və monitor başına render səthlərini kiçik addımlarla hazırla.
+1. ✓ Mənbədən build, GPU kadrı, şəffaf kompozisiya və monitor başına render səthləri [yoxlanıb](research/stage-2-build.md).
+2. Qar topunun canlı sürüklənməsini, aktiv rejimdən çıxandan sonra real kliklərin altdakı tətbiqə çatmasını və tam ekranda fasiləni yoxla.
+3. İkinci fiziki monitorla fərqli DPI və ekranın qoşulub-ayrılması sınağını apar.
+4. Təmiz Windows 10 və 11 profillərində quraşdırma, təkrar quraşdırma, işəsalma və silməni yoxla. Sonra alpha tag-ini yarat.

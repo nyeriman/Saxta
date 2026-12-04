@@ -34,6 +34,8 @@ Qar ortaq D3D11 cihazı və simulyasiya ilə hər monitor üçün ayrıca overla
 
 Mövcud 2560×1440 monitorla `/portable` sınağında görünən overlay-in sərhədləri monitorla tam üst-üstə düşdü və `HTTRANSPARENT` cavabı təsdiqləndi. Fiziki ikinci monitor, fərqli DPI, qoşub-ayırma və altdakı tətbiqə real klik çatması ayrıca sınaq tələb edir.
 
+Rəngli sınaq pəncərəsinin üzərində işləyən Qar overlay-i masaüstü kadrından ölçüldü. 15 nümunədəki 280 500 pikseldən 279 863-ü fon rəngini saxladı, 357 parlaq piksel isə qarın göründüyünü təsdiqlədi. Sınaq pəncərəsi ön plan fokusunu ala bilmədiyi üçün real klik göndərilmədi.
+
 ## Enerji qənaəti
 
 2560×1440 monitorda iki saniyəlik sınaqda render 30 FPS ayarında 59, enerji qənaətində isə 30 kadr təqdim etdi. Sınaq build-i sintetik Win32 ekran hadisəsi ilə ekran sönməsini yoxladı və bu vaxt yeni kadr təqdim edilmədi. Ekranın açılma hadisəsindən sonrakı iki saniyədə təqdimetmə yenidən başladı və 27 kadr ölçüldü. Ölçü kadr sayıdır. Batareya sərfi və fiziki ekranın söndürülməsi bu sınağa daxil edilməyib. [Windows sessiya ekranı hadisələri](https://learn.microsoft.com/en-us/windows/win32/power/power-setting-guids)
