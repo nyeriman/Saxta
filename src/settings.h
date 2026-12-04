@@ -21,6 +21,7 @@ struct Settings {
     int  drifts          = 60;   // 0..100, hills and bumps
     bool onWindows       = true;
     bool onTaskbar       = true;
+    bool windowLights    = false;
     bool cursorKnock     = true;
     int  cursorRadius    = 26;   // px
     bool pauseFullscreen = true;

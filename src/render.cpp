@@ -255,6 +255,40 @@ void Renderer::DrawFlakes(const Snow& snow, const World& world, bool behind) {
     }
 }
 
+void Renderer::DrawWindowLights(const World& world) {
+    static constexpr uint32_t colors[] = {0xFF765F, 0xFFD579, 0x84E6B6, 0x79BAFF};
+    const auto monitor = std::find_if(world.monitors.begin(), world.monitors.end(), [&](const MonitorInfo& m) {
+        return m.rc == viewport_;
+    });
+    for (size_t z = 0; z < world.wins.size(); ++z) {
+        const auto& window = world.wins[z];
+        const auto& r = window.rc;
+        if (window.taskbar || window.transient || r.r <= viewport_.l || r.l >= viewport_.r ||
+            r.t < viewport_.t || r.t >= viewport_.b) continue;
+        if (monitor != world.monitors.end() && r.t <= monitor->work.t + 2) continue;
+        const float radius = 3.5f * scale_;
+        const float glow = radius * 1.7f;
+        const float y = r.t - radius - 3.0f * scale_;
+        const float step = 20.0f * scale_;
+        const float start = r.l + step * 0.5f;
+        const int first = std::max(0, (int)std::ceil((viewport_.l - radius - start) / step));
+        for (int i = first; ; ++i) {
+            const float x = start + i * step;
+            if (x >= r.r - step * 0.5f || x >= viewport_.r + radius) break;
+            const auto front = world.wins.begin() + z;
+            if (std::any_of(world.wins.begin(), front, [&](const WinInfo& other) {
+                const auto& o = other.rc;
+                return x + glow > o.l && x - glow < o.r && y + glow > o.t && y - glow < o.b;
+            })) continue;
+            outline_->SetColor(D2D1::ColorF(colors[i % 4], 0.25f));
+            dc_->FillEllipse(D2D1::Ellipse({x, y}, glow, glow), outline_.Get());
+            outline_->SetColor(D2D1::ColorF(colors[i % 4]));
+            dc_->FillEllipse(D2D1::Ellipse({x, y}, radius * 0.8f, radius), outline_.Get());
+        }
+    }
+    outline_->SetColor(D2D1::ColorF(0.30f, 0.40f, 0.58f, 0.70f));
+}
+
 void Renderer::DrawPlows(const Snow& snow) {
     for (const auto& plow : snow.Plows()) {
         const float x = plow.x, y = plow.y, s = plow.scale;
@@ -280,6 +314,7 @@ bool Renderer::Draw(const Snow& snow, const World& world) {
     dc_->Clear(D2D1::ColorF(0, 0, 0, 0));
     DrawPiles(snow);
     DrawFlakes(snow, world, Cfg().mode == MODE_BEHIND);
+    if (Cfg().windowLights) DrawWindowLights(world);
     DrawPlows(snow);
     HRESULT hr = dc_->EndDraw();
     return SUCCEEDED(hr) && SUCCEEDED(swap_->Present(1, 0));

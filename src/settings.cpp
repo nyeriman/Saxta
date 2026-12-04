@@ -40,6 +40,7 @@ static std::vector<Field> Fields(Settings& s) {
         {L"melt", &s.melt, nullptr, 0, 100},
         {L"drifts", &s.drifts, nullptr, 0, 100},
         {L"onWindows", nullptr, &s.onWindows, 0, 1},
+        {L"windowLights", nullptr, &s.windowLights, 0, 1},
         {L"onTaskbar", nullptr, &s.onTaskbar, 0, 1},
         {L"cursorKnock", nullptr, &s.cursorKnock, 0, 1},
         {L"cursorRadius", &s.cursorRadius, nullptr, 8, 80},

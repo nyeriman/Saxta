@@ -162,7 +162,7 @@ void ShowSettingsWindow(HWND notify) {
     }
 
     const float y1 = y0 + cardH + 12;
-    p.AddCard({20, y1, 860, y1 + 184}, Tr(S_CARD_BEHAVIOR));
+    p.AddCard({20, y1, 860, y1 + 216}, Tr(S_CARD_BEHAVIOR));
     struct Tog { Str label; bool Settings::*f; };
     const Tog toggles[] = {
         {S_SNOW_ON, &Settings::enabled},           {S_SHOW_FALLING, &Settings::showFalling},
@@ -179,8 +179,11 @@ void ShowSettingsWindow(HWND notify) {
     p.AddText({462, yl + 4, 580, yl + 28}, Tr(S_LANGUAGE));
     p.AddSegment({580, yl, 846, yl + 28}, {kLangCodes[0], kLangCodes[1], kLangCodes[2], kLangCodes[3]},
                  [] { return CurrentLang(); }, [](int v) { Cfg().lang = v; });
+    const float lightsY = y1 + 48 + 4 * 32;
+    p.AddToggle({40, lightsY, 430, lightsY + 28}, Tr(S_WINDOW_LIGHTS),
+                gb(&Settings::windowLights), sb(&Settings::windowLights));
 
-    const float fy = y1 + 184 + 14;
+    const float fy = y1 + 216 + 14;
     p.AddButton({20, fy, 196, fy + 38}, Tr(S_SHAKE), BTN_SHAKE);
     p.AddButton({516, fy, 692, fy + 38}, Tr(S_DEFAULTS), BTN_RESET);
     p.AddButton({704, fy, 860, fy + 38}, Tr(S_DONE), BTN_DONE, true);

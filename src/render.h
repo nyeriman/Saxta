@@ -18,6 +18,7 @@ public:
 private:
     bool CreateSprites();
     void DrawPiles(const Snow& snow);
+    void DrawWindowLights(const World& world);
     void DrawPlows(const Snow& snow);
     void DrawFlakes(const Snow& snow, const World& world, bool behind);
 

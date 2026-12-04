@@ -89,6 +89,7 @@ private:
     std::vector<Overlay> overlays_;
     UINT taskbarCreated_ = 0;
     bool running_ = true, shown_ = false, wasIdle_ = false, reinit_ = false;
+    bool redraw_ = true;
     double interval_ = 1.0 / 30, worldTimer_ = 1, topmostTimer_ = 0;
     LARGE_INTEGER freq_{}, last_{};
 };
@@ -118,7 +119,7 @@ LRESULT App::HandleMsg(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     case WM_APP_SHOWSETTINGS: ShowSettingsWindow(msgWnd_); return 0;
-    case WM_APP_CFGCHANGED:   snow_.Sync(world_); return 0;
+    case WM_APP_CFGCHANGED:   snow_.Sync(world_); redraw_ = true; return 0;
     case WM_APP_SHAKE:        snow_.ShakeAll(); return 0;
     case WM_APP_TRAYCMD:      HandleCmd((int)wp); return 0;
     case WM_APP_RELOADUI:     ReloadUi(); return 0;
@@ -211,7 +212,10 @@ void App::Tick() {
     if (g_worldDirty || worldTimer_ >= 0.25) {  // on window events, plus a fallback poll 4 times a second
         g_worldDirty = false;
         worldTimer_ = 0;
+        World previous;
+        if (Cfg().windowLights) previous = std::move(world_);
         world_.Refresh(nullptr);
+        if (Cfg().windowLights && world_.LayoutChanged(previous)) redraw_ = true;
         if (MonitorsChanged()) {
             reinit_ = true;
             snow_.SetScale(PrimaryScale());
@@ -249,7 +253,8 @@ void App::Tick() {
     if (plowing) snow_.UpdatePlows(dt);
 
     bool idle = !plowing && snow_.Idle();
-    if (!idle || !wasIdle_) {
+    if (!idle || !wasIdle_ || redraw_) {
+        redraw_ = false;
         for (auto& overlay : overlays_)
             if (!overlay.renderer.Draw(snow_, world_)) reinit_ = true;
     }

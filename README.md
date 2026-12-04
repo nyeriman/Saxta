@@ -23,3 +23,5 @@ LayerSnow `f31ec8e` bazası `src/` və `res/` qovluqlarındadır. [MIT lisenziya
 Portativ LLVM-MinGW yolunu `build.ps1` skriptinə `-Toolchain` ilə ver və layihə kökündən `./build.ps1` çalışdır. Standart alət yolu [build sınağında](research/stage-2-build.md) göstərilib. Çıxış faylı `build/qar/Qar-Setup.exe`-dir.
 
 Yığılmış qarı hər monitorun taskbar xətti boyunca kürümək üçün tray menyusunda **Run snowplow** seç və ya `Ctrl+Alt+P` bas.
+
+Pəncərələrin üst kənarlarına dekorativ işıqlar əlavə etmək üçün Qar ayarlarında **Decorative window lights** seçimini aktiv et.
