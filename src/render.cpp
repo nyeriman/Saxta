@@ -255,6 +255,24 @@ void Renderer::DrawFlakes(const Snow& snow, const World& world, bool behind) {
     }
 }
 
+void Renderer::DrawPlows(const Snow& snow) {
+    for (const auto& plow : snow.Plows()) {
+        const float x = plow.x, y = plow.y, s = plow.scale;
+        if (x < viewport_.l || x - 34 * s > viewport_.r || y <= viewport_.t || y - 26 * s > viewport_.b) continue;
+        auto body = D2D1::RectF(x - 33 * s, y - 17 * s, x - 6 * s, y - 5 * s);
+        outline_->SetColor(D2D1::ColorF(0x21344A));
+        dc_->FillEllipse(D2D1::Ellipse({x - 26 * s, y - 5 * s}, 5 * s, 5 * s), outline_.Get());
+        dc_->FillEllipse(D2D1::Ellipse({x - 12 * s, y - 5 * s}, 5 * s, 5 * s), outline_.Get());
+        outline_->SetColor(D2D1::ColorF(0xF4A621));
+        dc_->FillRoundedRectangle(D2D1::RoundedRect(body, 3 * s, 3 * s), outline_.Get());
+        dc_->FillRectangle(D2D1::RectF(x - 22 * s, y - 26 * s, x - 10 * s, y - 14 * s), outline_.Get());
+        outline_->SetColor(D2D1::ColorF(0xB7D7EF));
+        dc_->FillRectangle(D2D1::RectF(x - 19 * s, y - 24 * s, x - 12 * s, y - 18 * s), outline_.Get());
+        dc_->DrawLine({x - 7 * s, y - 13 * s}, {x, y - 2 * s}, outline_.Get(), 4 * s);
+    }
+    outline_->SetColor(D2D1::ColorF(0.30f, 0.40f, 0.58f, 0.70f));
+}
+
 bool Renderer::Draw(const Snow& snow, const World& world) {
     if (!dc_) return false;
     dc_->BeginDraw();
@@ -262,6 +280,7 @@ bool Renderer::Draw(const Snow& snow, const World& world) {
     dc_->Clear(D2D1::ColorF(0, 0, 0, 0));
     DrawPiles(snow);
     DrawFlakes(snow, world, Cfg().mode == MODE_BEHIND);
+    DrawPlows(snow);
     HRESULT hr = dc_->EndDraw();
     return SUCCEEDED(hr) && SUCCEEDED(swap_->Present(1, 0));
 }

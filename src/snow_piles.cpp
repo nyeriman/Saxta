@@ -270,6 +270,39 @@ void Snow::ShakeAll() {
     }
 }
 
+void Snow::StartPlows() {
+    plows_.clear();
+    for (const auto& surface : surfaces)
+        if (surface.ground)
+            plows_.push_back({surface.key, (float)surface.left, (float)surface.top, surface.scale});
+}
+
+void Snow::UpdatePlows(float dt) {
+    for (auto it = plows_.begin(); it != plows_.end();) {
+        const auto surface = std::find_if(surfaces.begin(), surfaces.end(), [&](const Surface& candidate) {
+            return candidate.ground && candidate.key == it->surface;
+        });
+        if (surface == surfaces.end()) {
+            it = plows_.erase(it);
+            continue;
+        }
+        const float next = it->x + 270.0f * it->scale * dt;
+        const int first = std::clamp((int)((it->x - surface->left) / kCell), 0, surface->cells);
+        const int last = std::clamp((int)((next - surface->left) / kCell), first, surface->cells);
+        float mass = 0.0f;
+        for (int i = first; i < last; ++i) {
+            mass += surface->h[i] * kCell;
+            surface->h[i] = 0.0f;
+        }
+        if (mass > 0.0f)
+            SpawnChunk(std::min(next, (float)(surface->left + surface->width - 1)), it->y - 8 * it->scale,
+                       85.0f * it->scale, -140.0f * it->scale, mass);
+        it->x = next;
+        if (it->x >= surface->left + surface->width + 34 * it->scale) it = plows_.erase(it);
+        else ++it;
+    }
+}
+
 void Snow::ClearAll() {
     flakes.clear();
     for (auto& s : surfaces) std::fill(s.h.begin(), s.h.end(), 0.0f);

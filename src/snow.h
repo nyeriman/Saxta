@@ -48,6 +48,11 @@ struct Surface {
     int anchorL = 0, anchorR = 0; // real window edges, not clipped by the screen
 };
 
+struct Snowplow {
+    uintptr_t surface;
+    float x, y, scale;
+};
+
 class Snow {
 public:
     std::vector<Flake> flakes;
@@ -57,6 +62,9 @@ public:
     void Update(float dt, const World& w, POINT cursor, bool cursorValid);
     void ShakeAll();
     void ClearAll();
+    void StartPlows();
+    void UpdatePlows(float dt);
+    const std::vector<Snowplow>& Plows() const { return plows_; }
     bool Idle() const;
     bool VisibleMotion() const;  // something on screen is moving
     void SetScale(float s) { scale_ = s; }
@@ -81,6 +89,7 @@ private:
 
     float scale_ = 1.0f;  // primary monitor scale, used when no monitor matches
     std::vector<MonitorInfo> mons_;
+    std::vector<Snowplow> plows_;
     float time_ = 0;
     float angleDeg_ = 0;     // current wind angle (setting plus cursor)
     float cursorAngle_ = 0;  // cursor part of the angle, eased toward its target

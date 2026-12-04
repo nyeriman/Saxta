@@ -21,3 +21,5 @@ Windows 10 və 11 üçün interaktiv masaüstü effektləri tətbiqi. İlk effek
 LayerSnow `f31ec8e` bazası `src/` və `res/` qovluqlarındadır. [MIT lisenziyası](LICENSE-LayerSnow) repozitoriyada saxlanılır.
 
 Portativ LLVM-MinGW yolunu `build.ps1` skriptinə `-Toolchain` ilə ver və layihə kökündən `./build.ps1` çalışdır. Standart alət yolu [build sınağında](research/stage-2-build.md) göstərilib. Çıxış faylı `build/qar/Qar-Setup.exe`-dir.
+
+Yığılmış qarı hər monitorun taskbar xətti boyunca kürümək üçün tray menyusunda **Run snowplow** seç və ya `Ctrl+Alt+P` bas.

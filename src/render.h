@@ -18,6 +18,7 @@ public:
 private:
     bool CreateSprites();
     void DrawPiles(const Snow& snow);
+    void DrawPlows(const Snow& snow);
     void DrawFlakes(const Snow& snow, const World& world, bool behind);
 
     ComPtr<ID3D11Device> d3d_;

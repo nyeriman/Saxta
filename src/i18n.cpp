@@ -119,6 +119,7 @@ static const wchar_t* const kText[][LANG_COUNT] = {
     // S_AUTHOR, S_STAR_GITHUB
     {L"by " APP_AUTHOR, L"Автор: " APP_AUTHOR, L"Автор: " APP_AUTHOR, L"Autor: " APP_AUTHOR},
     {L"★ Star it on GitHub", L"★ Поставьте звезду на GitHub", L"★ Поставте зірку на GitHub", L"★ Dă-i o stea pe GitHub"},
+    {L"Run snowplow", L"Запустить снегоочиститель", L"Запустити снігоочисник", L"Pornește plugul de zăpadă"},
 };
 static_assert(sizeof(kText) / sizeof(kText[0]) == S_COUNT, "translation rows must match enum Str");
 

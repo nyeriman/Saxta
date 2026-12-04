@@ -95,6 +95,7 @@ private:
 
 static App* g_app;
 static constexpr UINT_PTR kModalTimer = 7;
+static constexpr int kPlowHotkey = 8;
 
 LRESULT CALLBACK App::MsgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     return g_app ? g_app->HandleMsg(h, m, w, l) : DefWindowProcW(h, m, w, l);
@@ -106,6 +107,9 @@ LRESULT App::HandleMsg(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     switch (msg) {
+    case WM_HOTKEY:
+        if (wp == kPlowHotkey && Cfg().enabled) snow_.StartPlows();
+        return 0;
     case WM_APP_TRAY:
         switch (LOWORD(lp)) {
         case WM_CONTEXTMENU: ShowTrayFlyout(msgWnd_); break;
@@ -136,6 +140,7 @@ LRESULT App::HandleMsg(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 void App::HandleCmd(int cmd) {
     switch (cmd) {
     case CMD_SHAKE:    snow_.ShakeAll(); break;
+    case CMD_PLOW:     if (Cfg().enabled) snow_.StartPlows(); break;
     case CMD_SETTINGS: ShowSettingsWindow(msgWnd_); break;
     case CMD_EXIT:     running_ = false; break;
     }
@@ -240,15 +245,17 @@ void App::Tick() {
     cur.x -= world_.virt.l;
     cur.y -= world_.virt.t;
     snow_.Update(dt, world_, cur, cv);
+    const bool plowing = !snow_.Plows().empty();
+    if (plowing) snow_.UpdatePlows(dt);
 
-    bool idle = snow_.Idle();
+    bool idle = !plowing && snow_.Idle();
     if (!idle || !wasIdle_) {
         for (auto& overlay : overlays_)
             if (!overlay.renderer.Draw(snow_, world_)) reinit_ = true;
     }
     wasIdle_ = idle;
     interval_ = idle && c.intensity == 0 ? 0.25 : 1.0 / std::max(15, c.fps);
-    if (!idle && !snow_.VisibleMotion()) interval_ = std::max(interval_, 0.1);  // only drifts on screen: 10 fps is enough
+    if (!idle && !plowing && !snow_.VisibleMotion()) interval_ = std::max(interval_, 0.1);
 }
 
 int App::Run(bool welcome) {
@@ -280,6 +287,7 @@ int App::Run(bool welcome) {
     for (UINT m : {(UINT)WM_APP_TRAY, (UINT)WM_APP_SHOWSETTINGS, (UINT)WM_CLOSE, taskbarCreated_})
         ChangeWindowMessageFilterEx(msgWnd_, m, MSGFLT_ALLOW, nullptr);
     TrayAdd(msgWnd_);
+    RegisterHotKey(msgWnd_, kPlowHotkey, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'P');
     if (welcome)
         TrayBalloon(Tr(S_WELCOME_TITLE), Tr(S_WELCOME_TEXT));
 
@@ -322,6 +330,7 @@ int App::Run(bool welcome) {
     for (HWINEVENTHOOK h : hooks) UnhookWinEvent(h);
     if (HWND sw = SettingsWindow()) DestroyWindow(sw);
     TrayRemove();
+    UnregisterHotKey(msgWnd_, kPlowHotkey);
     DestroyOverlays();
     CloseHandle(timer);
     DestroyWindow(msgWnd_);
