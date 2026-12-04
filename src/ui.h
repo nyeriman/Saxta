@@ -2,7 +2,7 @@
 #include "common.h"
 
 // Commands from the tray menu, sent with WM_APP_TRAYCMD
-enum TrayCmd { CMD_SHAKE = 1001, CMD_SETTINGS, CMD_EXIT, CMD_PLOW };
+enum TrayCmd { CMD_SHAKE = 1001, CMD_SETTINGS, CMD_EXIT, CMD_PLOW, CMD_PLAY };
 
 constexpr int kFpsChoices[] = {20, 30, 45, 60, 90, 120, 144};
 constexpr int kFpsChoiceCount = sizeof(kFpsChoices) / sizeof(kFpsChoices[0]);

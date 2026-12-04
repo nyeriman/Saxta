@@ -67,12 +67,14 @@ public:
 
 private:
     static LRESULT CALLBACK MsgProc(HWND, UINT, WPARAM, LPARAM);
+    static LRESULT CALLBACK OverlayProc(HWND, UINT, WPARAM, LPARAM);
     LRESULT HandleMsg(HWND, UINT, WPARAM, LPARAM);
     void Tick();
     void HandleCmd(int cmd);
     void DestroyOverlays();
     bool EnsureOverlays();
     bool MonitorsChanged() const;
+    void SetPlayMode(bool enable);
 
     struct Overlay {
         HWND hwnd = nullptr;
@@ -90,6 +92,7 @@ private:
     UINT taskbarCreated_ = 0;
     bool running_ = true, shown_ = false, wasIdle_ = false, reinit_ = false;
     bool redraw_ = true;
+    bool playMode_ = false;
     double interval_ = 1.0 / 30, worldTimer_ = 1, topmostTimer_ = 0;
     LARGE_INTEGER freq_{}, last_{};
 };
@@ -97,9 +100,53 @@ private:
 static App* g_app;
 static constexpr UINT_PTR kModalTimer = 7;
 static constexpr int kPlowHotkey = 8;
+static constexpr int kPlayHotkey = 9;
 
 LRESULT CALLBACK App::MsgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     return g_app ? g_app->HandleMsg(h, m, w, l) : DefWindowProcW(h, m, w, l);
+}
+
+LRESULT CALLBACK App::OverlayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_DPICHANGED) g_worldDirty = true;
+    if (!g_app) return DefWindowProcW(hwnd, msg, wp, lp);
+    auto& app = *g_app;
+    if (msg == WM_NCHITTEST) return app.playMode_ ? HTCLIENT : HTTRANSPARENT;
+    if (msg == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+    if (msg == WM_CAPTURECHANGED) app.snow_.ReleaseBall();
+    if (app.playMode_) {
+        if (msg == WM_RBUTTONDOWN) { app.SetPlayMode(false); return 0; }
+        if (msg == WM_LBUTTONUP) {
+            app.snow_.ReleaseBall();
+            if (GetCapture() == hwnd) ReleaseCapture();
+            return 0;
+        }
+        if (msg == WM_LBUTTONDOWN || (msg == WM_MOUSEMOVE && GetCapture() == hwnd)) {
+            POINT p{(short)LOWORD(lp), (short)HIWORD(lp)};
+            ClientToScreen(hwnd, &p);
+            const float x = (float)(p.x - app.world_.virt.l), y = (float)(p.y - app.world_.virt.t);
+            if (msg == WM_MOUSEMOVE) app.snow_.DragBall(x, y);
+            else if (app.snow_.GrabBall(x, y)) SetCapture(hwnd);
+            app.redraw_ = true;
+            return 0;
+        }
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+void App::SetPlayMode(bool enable) {
+    playMode_ = enable;
+    if (!enable) {
+        snow_.ReleaseBall();
+        for (const auto& overlay : overlays_)
+            if (GetCapture() == overlay.hwnd) ReleaseCapture();
+    }
+    for (const auto& overlay : overlays_) {
+        const auto style = GetWindowLongPtrW(overlay.hwnd, GWL_EXSTYLE);
+        SetWindowLongPtrW(overlay.hwnd, GWL_EXSTYLE,
+                          enable ? style & ~WS_EX_TRANSPARENT : style | WS_EX_TRANSPARENT);
+        SetWindowPos(overlay.hwnd, nullptr, 0, 0, 0, 0,
+                     SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+    }
 }
 
 LRESULT App::HandleMsg(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -110,6 +157,7 @@ LRESULT App::HandleMsg(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_HOTKEY:
         if (wp == kPlowHotkey && Cfg().enabled) snow_.StartPlows();
+        if (wp == kPlayHotkey && shown_) SetPlayMode(!playMode_);
         return 0;
     case WM_APP_TRAY:
         switch (LOWORD(lp)) {
@@ -142,12 +190,14 @@ void App::HandleCmd(int cmd) {
     switch (cmd) {
     case CMD_SHAKE:    snow_.ShakeAll(); break;
     case CMD_PLOW:     if (Cfg().enabled) snow_.StartPlows(); break;
+    case CMD_PLAY:     if (shown_) SetPlayMode(!playMode_); break;
     case CMD_SETTINGS: ShowSettingsWindow(msgWnd_); break;
     case CMD_EXIT:     running_ = false; break;
     }
 }
 
 void App::DestroyOverlays() {
+    if (playMode_) SetPlayMode(false);
     for (auto& overlay : overlays_) {
         overlay.renderer.Shutdown();
         if (overlay.hwnd) DestroyWindow(overlay.hwnd);
@@ -248,11 +298,12 @@ void App::Tick() {
     bool cv = GetCursorPos(&cur) != 0;
     cur.x -= world_.virt.l;
     cur.y -= world_.virt.t;
-    snow_.Update(dt, world_, cur, cv);
+    snow_.Update(dt, world_, cur, cv && !playMode_);
+    const bool ballsMoving = snow_.UpdateBalls(dt, world_.virt.h());
     const bool plowing = !snow_.Plows().empty();
     if (plowing) snow_.UpdatePlows(dt);
 
-    bool idle = !plowing && snow_.Idle();
+    bool idle = !plowing && !ballsMoving && snow_.Idle();
     if (!idle || !wasIdle_ || redraw_) {
         redraw_ = false;
         for (auto& overlay : overlays_)
@@ -260,7 +311,8 @@ void App::Tick() {
     }
     wasIdle_ = idle;
     interval_ = idle && c.intensity == 0 ? 0.25 : 1.0 / std::max(15, c.fps);
-    if (!idle && !plowing && !snow_.VisibleMotion()) interval_ = std::max(interval_, 0.1);
+    if (!idle && !plowing && !ballsMoving && !playMode_ && !snow_.VisibleMotion()) interval_ = std::max(interval_, 0.1);
+    if (playMode_) interval_ = std::min(interval_, 1.0 / 30);
 }
 
 int App::Run(bool welcome) {
@@ -274,11 +326,8 @@ int App::Run(bool welcome) {
     msgWnd_ = CreateWindowExW(0, kMsgWndClass, APP_NAME, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, g_inst, nullptr);
 
     WNDCLASSEXW oc = {sizeof(oc)};
-    oc.lpfnWndProc = [](HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) -> LRESULT {
-        if (msg == WM_DPICHANGED) g_worldDirty = true;
-        if (msg == WM_NCHITTEST) return HTTRANSPARENT;
-        return DefWindowProcW(hwnd, msg, wp, lp);
-    };
+    oc.lpfnWndProc = OverlayProc;
+    oc.hCursor = LoadCursorW(nullptr, IDC_CROSS);
     oc.hInstance = g_inst;
     oc.lpszClassName = kOverlayClass;
     if (!msgWnd_ || !RegisterClassExW(&oc)) {
@@ -293,6 +342,7 @@ int App::Run(bool welcome) {
         ChangeWindowMessageFilterEx(msgWnd_, m, MSGFLT_ALLOW, nullptr);
     TrayAdd(msgWnd_);
     RegisterHotKey(msgWnd_, kPlowHotkey, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'P');
+    RegisterHotKey(msgWnd_, kPlayHotkey, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'B');
     if (welcome)
         TrayBalloon(Tr(S_WELCOME_TITLE), Tr(S_WELCOME_TEXT));
 
@@ -336,6 +386,7 @@ int App::Run(bool welcome) {
     if (HWND sw = SettingsWindow()) DestroyWindow(sw);
     TrayRemove();
     UnregisterHotKey(msgWnd_, kPlowHotkey);
+    UnregisterHotKey(msgWnd_, kPlayHotkey);
     DestroyOverlays();
     CloseHandle(timer);
     DestroyWindow(msgWnd_);

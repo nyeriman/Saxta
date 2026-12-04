@@ -25,3 +25,5 @@ Portativ LLVM-MinGW yolunu `build.ps1` skriptinə `-Toolchain` ilə ver və layi
 Yığılmış qarı hər monitorun taskbar xətti boyunca kürümək üçün tray menyusunda **Run snowplow** seç və ya `Ctrl+Alt+P` bas.
 
 Pəncərələrin üst kənarlarına dekorativ işıqlar əlavə etmək üçün Qar ayarlarında **Decorative window lights** seçimini aktiv et.
+
+Qar topu düzəltmək üçün tray menyusunda **Toggle snowball mode** seç və ya `Ctrl+Alt+B` bas. Drift üzərində sol düyməni basıb qarı yığ, topu sürüklə və burax. Kiçik topları böyük topların üstündən buraxaraq üç mərtəbəli qar adamı düzəlt. Sağ klik və ya `Ctrl+Alt+B` rejimi bağlayır.

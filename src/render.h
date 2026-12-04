@@ -20,6 +20,7 @@ private:
     void DrawPiles(const Snow& snow);
     void DrawWindowLights(const World& world);
     void DrawPlows(const Snow& snow);
+    void DrawBalls(const Snow& snow);
     void DrawFlakes(const Snow& snow, const World& world, bool behind);
 
     ComPtr<ID3D11Device> d3d_;

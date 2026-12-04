@@ -53,6 +53,11 @@ struct Snowplow {
     float x, y, scale;
 };
 
+struct Snowball {
+    float x, y, radius, mass, vy = 0;
+    int level = 0;
+};
+
 class Snow {
 public:
     std::vector<Flake> flakes;
@@ -65,6 +70,11 @@ public:
     void StartPlows();
     void UpdatePlows(float dt);
     const std::vector<Snowplow>& Plows() const { return plows_; }
+    const std::vector<Snowball>& Balls() const { return balls_; }
+    bool GrabBall(float x, float y);
+    void DragBall(float x, float y);
+    void ReleaseBall();
+    bool UpdateBalls(float dt, int bottom);
     bool Idle() const;
     bool VisibleMotion() const;  // something on screen is moving
     void SetScale(float s) { scale_ = s; }
@@ -90,6 +100,8 @@ private:
     float scale_ = 1.0f;  // primary monitor scale, used when no monitor matches
     std::vector<MonitorInfo> mons_;
     std::vector<Snowplow> plows_;
+    std::vector<Snowball> balls_;
+    int heldBall_ = -1;
     float time_ = 0;
     float angleDeg_ = 0;     // current wind angle (setting plus cursor)
     float cursorAngle_ = 0;  // cursor part of the angle, eased toward its target

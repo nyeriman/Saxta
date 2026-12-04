@@ -307,6 +307,30 @@ void Renderer::DrawPlows(const Snow& snow) {
     outline_->SetColor(D2D1::ColorF(0.30f, 0.40f, 0.58f, 0.70f));
 }
 
+void Renderer::DrawBalls(const Snow& snow) {
+    for (const auto& ball : snow.Balls()) {
+        const float x = ball.x, y = ball.y, r = ball.radius;
+        if (r <= 0 || x + r < viewport_.l || x - r > viewport_.r ||
+            y + r < viewport_.t || y - 1.5f * r > viewport_.b) continue;
+        const auto body = D2D1::Ellipse({x, y}, r, r);
+        fill_->SetStartPoint({x, y - r});
+        fill_->SetEndPoint({x, y + r});
+        dc_->FillEllipse(body, fill_.Get());
+        dc_->DrawEllipse(body, outline_.Get(), 1.0f);
+        if (ball.level != 3) continue;
+
+        outline_->SetColor(D2D1::ColorF(0x22364A));
+        const float eye = std::max(1.0f, r * 0.10f);
+        dc_->FillEllipse(D2D1::Ellipse({x - r * 0.28f, y - r * 0.18f}, eye, eye), outline_.Get());
+        dc_->FillEllipse(D2D1::Ellipse({x + r * 0.28f, y - r * 0.18f}, eye, eye), outline_.Get());
+        dc_->FillRectangle(D2D1::RectF(x - r * 0.60f, y - r * 1.42f, x + r * 0.60f, y - r * 0.77f), outline_.Get());
+        dc_->FillRectangle(D2D1::RectF(x - r * 0.92f, y - r * 0.86f, x + r * 0.92f, y - r * 0.65f), outline_.Get());
+        outline_->SetColor(D2D1::ColorF(0xF08335));
+        dc_->DrawLine({x, y + r * 0.10f}, {x + r * 0.46f, y + r * 0.22f}, outline_.Get(), eye * 1.4f);
+        outline_->SetColor(D2D1::ColorF(0.30f, 0.40f, 0.58f, 0.70f));
+    }
+}
+
 bool Renderer::Draw(const Snow& snow, const World& world) {
     if (!dc_) return false;
     dc_->BeginDraw();
@@ -316,6 +340,7 @@ bool Renderer::Draw(const Snow& snow, const World& world) {
     DrawFlakes(snow, world, Cfg().mode == MODE_BEHIND);
     if (Cfg().windowLights) DrawWindowLights(world);
     DrawPlows(snow);
+    DrawBalls(snow);
     HRESULT hr = dc_->EndDraw();
     return SUCCEEDED(hr) && SUCCEEDED(swap_->Present(1, 0));
 }

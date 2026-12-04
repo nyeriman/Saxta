@@ -245,10 +245,11 @@ void ShowTrayFlyout(HWND notify) {
 
     p.AddItem({8, 346, 308, 376}, Tr(S_SHAKE_ALL), CMD_SHAKE);
     p.AddItem({8, 378, 308, 408}, Tr(S_PLOW), CMD_PLOW);
-    p.AddItem({8, 410, 308, 440}, Tr(S_ALL_SETTINGS), CMD_SETTINGS);
-    p.AddItem({8, 442, 308, 472}, Tr(S_EXIT), CMD_EXIT);
-    p.AddLink({20, 484, 200, 504}, L"★ GitHub", APP_REPO);
-    p.AddCaption({180, 484, 296, 504}, L"flipkips", true);
+    p.AddItem({8, 410, 308, 440}, Tr(S_PLAY), CMD_PLAY);
+    p.AddItem({8, 442, 308, 472}, Tr(S_ALL_SETTINGS), CMD_SETTINGS);
+    p.AddItem({8, 474, 308, 504}, Tr(S_EXIT), CMD_EXIT);
+    p.AddLink({20, 516, 200, 536}, L"★ GitHub", APP_REPO);
+    p.AddCaption({180, 516, 296, 536}, L"flipkips", true);
 
     auto onEvent = [](int id) {
         if (id == 0) {
@@ -262,5 +263,5 @@ void ShowTrayFlyout(HWND notify) {
     };
     POINT pt;
     GetCursorPos(&pt);
-    if (!p.Create(L"Qar", 316, 532, onEvent, &pt)) g_flyout.reset();
+    if (!p.Create(L"Qar", 316, 564, onEvent, &pt)) g_flyout.reset();
 }
