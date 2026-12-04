@@ -44,6 +44,8 @@ Rəngli sınaq pəncərəsinin üzərində işləyən Qar overlay-i masaüstü k
 
 Uninstaller quraşdırma qovluğunda yalnız `Qar.exe` və `uninstall.exe` fayllarını silir. Boş qovluğu götürür, digər faylları saxlayır. Windows x64 build-inin quraşdırma panelini yaratması yoxlanıldı. Alpha namizədinin ZIP arxivində setup, README və MIT bildirişi var. Quraşdırma və silmə dövrü təmiz Windows profili üzrə açıq yoxlamadır.
 
+[`Test-AlphaPackage.ps1`](../tests/Test-AlphaPackage.ps1) standart rejimdə yalnız arxivin məzmununu və SHA-256 dəyərini yoxlayır. Təmiz Windows 10 və 11 sınaq profilində `-Archive <zip> -DisposableProfile` ilə quraşdırma, təkrar quraşdırma, quraşdırılmış tətbiqin işə düşməsi, silmə və əlavə faylların qorunması yoxlanır. Lokal mühitdə arxiv yoxlaması keçib. Tam dövr təcrid olunmuş Windows profili tələb edir.
+
 ## Render yükü
 
 RTX 4070 SUPER və bir fiziki 2560×1440 monitor üzərində müxtəlif ölçülü D3D11 render səthləri ilə sınaq aparıldı. Qar intensivliyi 45%, hədəf 30 FPS idi. Bir saniyə isinmədən sonra beş saniyəlik pəncərədə təqdim olunan kadrlar və `Tick` çağırışının p95 müddəti ölçüldü. Yaddaş göstəricisi prosesin working set-i, CPU vaxtı isə proses başlayandan ölçülən göstəricidir.

@@ -88,16 +88,19 @@ static std::wstring DoInstall(bool autostart, bool desktop) {
 
     RemoveStartMenu();
     SHCreateDirectoryExW(nullptr, StartMenuDir().c_str(), nullptr);
-    CreateLink(StartMenuDir() + L"\\" APP_NAME L".lnk", exe);
-    CreateLink(StartMenuDir() + L"\\Uninstall " APP_NAME L".lnk", unins);
-    if (desktop) CreateLink(DesktopLink(), exe);
+    const auto menu = StartMenuDir();
+    if (!CreateLink(menu + L"\\" APP_NAME L".lnk", exe) ||
+        !CreateLink(menu + L"\\Uninstall " APP_NAME L".lnk", unins))
+        return std::wstring(Tr(S_INSTALL_ERROR)) + L"\n" + menu;
+    if (desktop) {
+        if (!CreateLink(DesktopLink(), exe)) return std::wstring(Tr(S_INSTALL_ERROR)) + L"\n" + DesktopLink();
+    }
     else DeleteFileW(DesktopLink().c_str());
-    SetAutostart(autostart, exe);
-    SaveSettings();  // keeps the language picked in the installer
 
     HKEY k;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kUninstallKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) ==
-        ERROR_SUCCESS) {
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, kUninstallKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) !=
+        ERROR_SUCCESS) return std::wstring(Tr(S_INSTALL_ERROR)) + L"\n" + kUninstallKey;
+    {
         RegStr(k, L"DisplayName", Tr(S_TRAY_TIP));
         RegStr(k, L"DisplayVersion", APP_VERSION);
         RegStr(k, L"Publisher", APP_AUTHOR);
@@ -113,6 +116,8 @@ static std::wstring DoInstall(bool autostart, bool desktop) {
             RegDword(k, L"EstimatedSize", 2 * (fa.nFileSizeLow / 1024 + 1));
         RegCloseKey(k);
     }
+    SetAutostart(autostart, exe);
+    SaveSettings();  // keeps the language picked in the installer
     return L"";
 }
 
