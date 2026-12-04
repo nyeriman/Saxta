@@ -55,3 +55,7 @@ RTX 4070 SUPER və bir fiziki 2560×1440 monitor üzərində müxtəlif ölçül
 | 2 × 1920×1080, 100%/150% simulyasiyası | 296 | 2,81 ms | 57,3 MiB | 812,5 ms |
 
 Bu ölçmələr render səthlərinin ölçüsünü və proses yükünü əhatə edir. Fiziki 4K və iki monitor, çoxlu açıq pəncərə, uzunmüddətli sabitlik, GPU vaxtaşırılığı və batareya sərfi ayrıca yoxlanmalıdır.
+
+## Sabit fizika addımı
+
+Qar, qar topları və qarkürüyən maşın 60 Hz simulyasiya addımı ilə işləyir. Gecikmədən sonra bir render dövründə ən çox altı fizika addımı yerinə yetirilir. Deterministik iki saniyəlik sınaqda 15, 30 və 144 FPS girişləri eyni 120 addım, eyni hissəcik sayı, eyni nümunə hissəciyinin mövqeyi və eyni qarkürüyən maşın mövqeyi verdi. Üç saniyəlik gecikmədə altı addım həddi və sıfırlama yoxlanıldı.

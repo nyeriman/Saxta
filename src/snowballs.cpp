@@ -53,6 +53,12 @@ void Snow::ReleaseBall() {
     heldBall_ = -1;
 }
 
+bool Snow::BallsFalling() const {
+    for (size_t i = 0; i < balls_.size(); ++i)
+        if ((int)i != heldBall_ && !balls_[i].level) return true;
+    return false;
+}
+
 bool Snow::UpdateBalls(float dt, int bottom) {
     bool changed = false;
     for (size_t i = 0; i < balls_.size(); ++i) {

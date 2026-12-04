@@ -75,6 +75,7 @@ public:
     void DragBall(float x, float y);
     void ReleaseBall();
     bool UpdateBalls(float dt, int bottom);
+    bool BallsFalling() const;
     bool Idle() const;
     bool VisibleMotion() const;  // something on screen is moving
     void SetScale(float s) { scale_ = s; }

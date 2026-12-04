@@ -1,6 +1,7 @@
 #include "common.h"
 #include "i18n.h"
 #include "install.h"
+#include "physics_clock.h"
 #include "render.h"
 #include "settings.h"
 #include "snow.h"
@@ -95,6 +96,9 @@ private:
     bool running_ = true, shown_ = false, wasIdle_ = false, reinit_ = false;
     bool redraw_ = true;
     bool playMode_ = false;
+    PhysicsClock physics_;
+    POINT physicsCursor_{};
+    bool physicsCursorValid_ = false;
     bool displayOn_ = true;
     double interval_ = 1.0 / 30, worldTimer_ = 1, topmostTimer_ = 0;
     LARGE_INTEGER freq_{}, last_{};
@@ -138,6 +142,7 @@ LRESULT CALLBACK App::OverlayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 void App::SetPlayMode(bool enable) {
     playMode_ = enable;
+    physicsCursorValid_ = false;
     if (!enable) {
         snow_.ReleaseBall();
         for (const auto& overlay : overlays_)
@@ -227,6 +232,8 @@ void App::DestroyOverlays() {
     }
     overlays_.clear();
     device_.Reset();
+    physics_.Reset();
+    physicsCursorValid_ = false;
     shown_ = false;
 }
 
@@ -278,7 +285,7 @@ bool App::EnsureOverlays() {
 void App::Tick() {
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
-    float dt = std::min(0.1f, (float)(now.QuadPart - last_.QuadPart) / freq_.QuadPart);
+    const double elapsed = (double)(now.QuadPart - last_.QuadPart) / freq_.QuadPart;
     last_ = now;
 
     if (!displayOn_) {
@@ -286,7 +293,7 @@ void App::Tick() {
         return;
     }
 
-    worldTimer_ += dt;
+    worldTimer_ += elapsed;
     if (g_worldDirty || worldTimer_ >= 0.25) {  // on window events, plus a fallback poll 4 times a second
         g_worldDirty = false;
         worldTimer_ = 0;
@@ -315,7 +322,7 @@ void App::Tick() {
         wasIdle_ = false;
     }
 
-    topmostTimer_ += dt;
+    topmostTimer_ += elapsed;
     if (topmostTimer_ > 2) {  // other topmost windows may have covered us
         topmostTimer_ = 0;
         for (const auto& overlay : overlays_)
@@ -323,13 +330,28 @@ void App::Tick() {
     }
 
     POINT cur{};
-    bool cv = GetCursorPos(&cur) != 0;
+    const bool cv = GetCursorPos(&cur) != 0 && !playMode_;
     cur.x -= world_.virt.l;
     cur.y -= world_.virt.t;
-    snow_.Update(dt, world_, cur, cv && !playMode_);
-    const bool ballsMoving = snow_.UpdateBalls(dt, world_.virt.h());
+    if (!cv) physicsCursorValid_ = false;
+    const int steps = physics_.Advance(elapsed);
+    bool ballsMoving = snow_.BallsFalling();
     const bool plowing = !snow_.Plows().empty();
-    if (plowing) snow_.UpdatePlows(dt);
+    for (int i = 1; i <= steps; ++i) {
+        POINT sample = cur;
+        if (cv && physicsCursorValid_) {
+            const double fraction = (double)i / steps;
+            sample.x = std::lround(physicsCursor_.x + (cur.x - physicsCursor_.x) * fraction);
+            sample.y = std::lround(physicsCursor_.y + (cur.y - physicsCursor_.y) * fraction);
+        }
+        snow_.Update((float)PhysicsClock::step, world_, sample, cv && physicsCursorValid_);
+        ballsMoving |= snow_.UpdateBalls((float)PhysicsClock::step, world_.virt.h());
+        if (plowing) snow_.UpdatePlows((float)PhysicsClock::step);
+    }
+    if (steps) {
+        physicsCursor_ = cur;
+        physicsCursorValid_ = cv;
+    }
 
     bool idle = !plowing && !ballsMoving && snow_.Idle();
     if (!idle || !wasIdle_ || redraw_) {
