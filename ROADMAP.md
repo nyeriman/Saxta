@@ -11,6 +11,6 @@
 ## Alpha yoxlamaları
 
 1. ✓ Mənbədən build, GPU kadrı, şəffaf kompozisiya və monitor başına render səthləri [yoxlanıb](research/stage-2-build.md).
-2. Qar topunun canlı sürüklənməsini, aktiv rejimdən çıxandan sonra real kliklərin altdakı tətbiqə çatmasını və tam ekranda fasiləni yoxla.
+2. ✓ Canlı klik altdakı sınaq pəncərəsinə çatdı. Canlı çərçivəsiz tam ekran sınağında qar dayandı və sonra bərpa olundu. Qar topunun canlı sürüklənməsi və oyuna məxsus tam ekran rejimi açıqdır.
 3. İkinci fiziki monitorla fərqli DPI və ekranın qoşulub-ayrılması sınağını apar.
 4. Təmiz Windows 10 və 11 profillərində quraşdırma, təkrar quraşdırma, işəsalma və silməni yoxla. Sonra alpha tag-ini yarat.

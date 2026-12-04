@@ -34,7 +34,7 @@ Qar ortaq D3D11 cihazı və simulyasiya ilə hər monitor üçün ayrıca overla
 
 Mövcud 2560×1440 monitorla `/portable` sınağında görünən overlay-in sərhədləri monitorla tam üst-üstə düşdü və `HTTRANSPARENT` cavabı təsdiqləndi. Fiziki ikinci monitor, fərqli DPI, qoşub-ayırma və altdakı tətbiqə real klik çatması ayrıca sınaq tələb edir.
 
-Rəngli sınaq pəncərəsinin üzərində işləyən Qar overlay-i masaüstü kadrından ölçüldü. 15 nümunədəki 280 500 pikseldən 279 863-ü fon rəngini saxladı, 357 parlaq piksel isə qarın göründüyünü təsdiqlədi. Sınaq pəncərəsi ön plan fokusunu ala bilmədiyi üçün real klik göndərilmədi.
+Rəngli sınaq pəncərəsinin üzərində işləyən Qar overlay-i masaüstü kadrından ölçüldü. 15 nümunədəki 280 500 pikseldən 279 863-ü fon rəngini saxladı, 357 parlaq piksel isə qarın göründüyünü təsdiqlədi. Sonrakı canlı sınaqda görünən qar qatının altındakı düyməyə klik çatdı və sınaq pəncərəsində sayğac 0-dan 1-ə keçdi.
 
 ## Enerji qənaəti
 
@@ -62,4 +62,4 @@ Qar, qar topları və qarkürüyən maşın 60 Hz simulyasiya addımı ilə işl
 
 ## Tam ekranda fasilə
 
-Tam ekran pəncərə və ya oyun üçün Qar yalnız təsirlənən monitorların overlay-lərini gizlədir. Windows təqdimat rejimində bütün səthlər dayandırılır. İki süni monitor sahəsində sınaq build-i Win32 pəncərələrinin görünməsini üç addımda təsdiqlədi: hər ikisi görünür, birinci monitor gizlidir, sonra hər ikisi yenidən görünür. Real oyunun aşkarlanması və fiziki ikinci monitor ayrıca yoxlanmalıdır.
+Tam ekran pəncərə və ya oyun üçün Qar yalnız təsirlənən monitorların overlay-lərini gizlədir. Windows təqdimat rejimində bütün səthlər dayandırılır. İki süni monitor sahəsində sınaq build-i Win32 pəncərələrinin görünməsini üç addımda təsdiqlədi: hər ikisi görünür, birinci monitor gizlidir, sonra hər ikisi yenidən görünür. 2560×1440 fiziki monitorda sınaq pəncərəsi çərçivəsiz tam ekrana keçəndə qar dayandı və pəncərə normal ölçüyə qayıdanda bərpa olundu. Real oyunun aşkarlanması və fiziki ikinci monitor ayrıca yoxlanmalıdır.
