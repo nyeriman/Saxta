@@ -453,7 +453,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (uninstall) {
         rc = RunUninstaller(quiet);
     } else if (!IsInstalledCopy() && !portable && !autostart) {
-        rc = RunInstaller();  // started from a downloaded file: show the installer
+        rc = RunInstaller(quiet);
     } else {
         HANDLE mutex = CreateMutexW(nullptr, TRUE, kMutexName);
         if (GetLastError() == ERROR_ALREADY_EXISTS) {

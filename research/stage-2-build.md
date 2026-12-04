@@ -37,3 +37,7 @@ Mövcud 2560×1440 monitorla `/portable` sınağında görünən overlay-in sər
 ## Enerji qənaəti
 
 2560×1440 monitorda iki saniyəlik sınaqda render 30 FPS ayarında 59, enerji qənaətində isə 30 kadr təqdim etdi. Sınaq build-i sintetik Win32 ekran hadisəsi ilə ekran sönməsini yoxladı və bu vaxt yeni kadr təqdim edilmədi. Ekranın açılma hadisəsindən sonrakı iki saniyədə təqdimetmə yenidən başladı və 27 kadr ölçüldü. Ölçü kadr sayıdır. Batareya sərfi və fiziki ekranın söndürülməsi bu sınağa daxil edilməyib. [Windows sessiya ekranı hadisələri](https://learn.microsoft.com/en-us/windows/win32/power/power-setting-guids)
+
+## Alpha quraşdırma paketi
+
+Uninstaller quraşdırma qovluğunda yalnız `Qar.exe` və `uninstall.exe` fayllarını silir. Boş qovluğu götürür, digər faylları saxlayır. Windows x64 build-inin quraşdırma panelini yaratması yoxlanıldı. Alpha namizədinin ZIP arxivində setup, README və MIT bildirişi var. Quraşdırma və silmə dövrü təmiz Windows profili üzrə açıq yoxlamadır.

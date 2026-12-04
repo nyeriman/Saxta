@@ -29,3 +29,9 @@ Pəncərələrin üst kənarlarına dekorativ işıqlar əlavə etmək üçün Q
 Qar topu düzəltmək üçün tray menyusunda **Toggle snowball mode** seç və ya `Ctrl+Alt+B` bas. Drift üzərində sol düyməni basıb qarı yığ, topu sürüklə və burax. Kiçik topları böyük topların üstündən buraxaraq üç mərtəbəli qar adamı düzəlt. Sağ klik və ya `Ctrl+Alt+B` rejimi bağlayır.
 
 **Energy saver (15 FPS)** render tezliyini 15 FPS ilə məhdudlaşdırır. Sessiyanın ekranı sönəndə Qar renderi dayandırır və ekran açılanda avtomatik davam edir.
+
+## Alpha paketi
+
+`Qar-Setup.exe` istifadəçi hesabına quraşdırma pəncərəsini açır. Quraşdırmadan yoxlamaq üçün `Qar-Setup.exe /portable` çalışdır. Quraşdırılmış nüsxəni Windows-un **Installed apps** bölməsindən silmək olar. Parametrlərin silinməsi uninstall pəncərəsində ayrıca seçimdir.
+
+Build və sınaqların əhatəsi [yoxlama qeydlərində](research/stage-2-build.md) göstərilib.

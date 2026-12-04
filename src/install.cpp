@@ -18,7 +18,10 @@ static std::wstring KnownFolder(REFKNOWNFOLDERID id) {
     return s;
 }
 
-std::wstring InstallDir() { return KnownFolder(FOLDERID_LocalAppData) + L"\\Programs\\" APP_NAME; }
+std::wstring InstallDir() {
+    const auto base = KnownFolder(FOLDERID_LocalAppData);
+    return base.empty() ? L"" : base + L"\\Programs\\" APP_NAME;
+}
 std::wstring InstalledExe() { return InstallDir() + L"\\" APP_NAME L".exe"; }
 static std::wstring UninstallerExe() { return InstallDir() + L"\\uninstall.exe"; }
 static std::wstring StartMenuDir() { return KnownFolder(FOLDERID_Programs) + L"\\" APP_NAME; }
@@ -52,13 +55,8 @@ static bool CreateLink(const std::wstring& link, const std::wstring& target, con
 
 static void RemoveStartMenu() {
     std::wstring dir = StartMenuDir();
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW((dir + L"\\*.lnk").c_str(), &fd);
-    if (h != INVALID_HANDLE_VALUE) {
-        do DeleteFileW((dir + L"\\" + fd.cFileName).c_str());
-        while (FindNextFileW(h, &fd));
-        FindClose(h);
-    }
+    DeleteFileW((dir + L"\\" APP_NAME L".lnk").c_str());
+    DeleteFileW((dir + L"\\Uninstall " APP_NAME L".lnk").c_str());
     RemoveDirectoryW(dir.c_str());
     DeleteFileW((KnownFolder(FOLDERID_Programs) + L"\\" APP_NAME L".lnk").c_str());  // shortcut from older versions
 }
@@ -81,13 +79,17 @@ static bool CopyWithRetry(const std::wstring& from, const std::wstring& to) {
 static std::wstring DoInstall(bool autostart, bool desktop) {
     CloseRunningInstance();
     std::wstring dir = InstallDir(), exe = InstalledExe(), unins = UninstallerExe();
+    if (dir.empty()) return Tr(S_COPY_FAILED);
     SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
+    const DWORD attrs = GetFileAttributesW(dir.c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES || !(attrs & FILE_ATTRIBUTE_DIRECTORY) ||
+        (attrs & FILE_ATTRIBUTE_REPARSE_POINT)) return Tr(S_COPY_FAILED) + dir;
     if (!CopyWithRetry(ExePath(), exe) || !CopyWithRetry(ExePath(), unins)) return Tr(S_COPY_FAILED) + dir;
 
     RemoveStartMenu();
     SHCreateDirectoryExW(nullptr, StartMenuDir().c_str(), nullptr);
     CreateLink(StartMenuDir() + L"\\" APP_NAME L".lnk", exe);
-    CreateLink(StartMenuDir() + L"\\" + Tr(S_UNINSTALL_LINK) + L".lnk", unins);
+    CreateLink(StartMenuDir() + L"\\Uninstall " APP_NAME L".lnk", unins);
     if (desktop) CreateLink(DesktopLink(), exe);
     else DeleteFileW(DesktopLink().c_str());
     SetAutostart(autostart, exe);
@@ -127,16 +129,20 @@ static void DoUninstall(bool deleteSettings) {
     }
 }
 
-// Delete the folder a moment later from a separate process: our own .exe may live there and be locked
+// The uninstaller may be running from this directory. Wait briefly before deleting its known files.
 static void ScheduleFolderRemoval() {
-    std::wstring cmd = L"cmd.exe /c ping 127.0.0.1 -n 3 >nul & rd /s /q \"" + InstallDir() + L"\"";
+    const auto dir = InstallDir();
+    if (dir.empty()) return;
+    const DWORD attrs = GetFileAttributesW(dir.c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_REPARSE_POINT)) return;
+    wchar_t system[MAX_PATH];
+    const UINT count = GetSystemDirectoryW(system, MAX_PATH);
+    if (!count || count >= MAX_PATH) return;
+    const std::wstring cmdExe = std::wstring(system) + L"\\cmd.exe";
+    wchar_t cmd[] = L"cmd.exe /d /c ping 127.0.0.1 -n 3 >nul & del /f /q \"" APP_NAME L".exe\" uninstall.exe & cd .. && rd \"" APP_NAME L"\"";
     STARTUPINFOW si = {sizeof(si)};
     PROCESS_INFORMATION pi = {};
-    std::vector<wchar_t> buf(cmd.begin(), cmd.end());
-    buf.push_back(0);
-    wchar_t tmp[MAX_PATH];
-    GetTempPathW(MAX_PATH, tmp);  // the working directory must not be the folder being deleted
-    if (CreateProcessW(nullptr, buf.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, tmp, &si, &pi)) {
+    if (CreateProcessW(cmdExe.c_str(), cmd, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, dir.c_str(), &si, &pi)) {
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
     }
@@ -201,8 +207,9 @@ int RunUninstaller(bool quiet) {
 
 // ---------- Installer window ----------
 
-int RunInstaller() {
-    static bool autostart = true, desktop = true, runAfter = true;
+int RunInstaller(bool quiet) {
+    if (quiet) return DoInstall(false, false).empty() ? 0 : 1;
+    static bool autostart = false, desktop = false, runAfter = true;
     bool done = false, reload = true;
     const bool update = GetFileAttributesW(InstalledExe().c_str()) != INVALID_FILE_ATTRIBUTES;
 
