@@ -41,3 +41,15 @@ Mövcud 2560×1440 monitorla `/portable` sınağında görünən overlay-in sər
 ## Alpha quraşdırma paketi
 
 Uninstaller quraşdırma qovluğunda yalnız `Qar.exe` və `uninstall.exe` fayllarını silir. Boş qovluğu götürür, digər faylları saxlayır. Windows x64 build-inin quraşdırma panelini yaratması yoxlanıldı. Alpha namizədinin ZIP arxivində setup, README və MIT bildirişi var. Quraşdırma və silmə dövrü təmiz Windows profili üzrə açıq yoxlamadır.
+
+## Render yükü
+
+RTX 4070 SUPER və bir fiziki 2560×1440 monitor üzərində müxtəlif ölçülü D3D11 render səthləri ilə sınaq aparıldı. Qar intensivliyi 45%, hədəf 30 FPS idi. Bir saniyə isinmədən sonra beş saniyəlik pəncərədə təqdim olunan kadrlar və `Tick` çağırışının p95 müddəti ölçüldü. Yaddaş göstəricisi prosesin working set-i, CPU vaxtı isə proses başlayandan ölçülən göstəricidir.
+
+| Render səthi | Kadr | p95 `Tick` | Yaddaş | CPU vaxtı |
+| --- | ---: | ---: | ---: | ---: |
+| 1920×1080 | 148 | 1,49 ms | 54,9 MiB | 390,6 ms |
+| 3840×2160 | 149 | 1,74 ms | 56,0 MiB | 453,1 ms |
+| 2 × 1920×1080, 100%/150% simulyasiyası | 296 | 2,81 ms | 57,3 MiB | 812,5 ms |
+
+Bu ölçmələr render səthlərinin ölçüsünü və proses yükünü əhatə edir. Fiziki 4K və iki monitor, çoxlu açıq pəncərə, uzunmüddətli sabitlik, GPU vaxtaşırılığı və batareya sərfi ayrıca yoxlanmalıdır.

@@ -34,4 +34,6 @@ Qar topu düzəltmək üçün tray menyusunda **Toggle snowball mode** seç və 
 
 `Qar-Setup.exe` istifadəçi hesabına quraşdırma pəncərəsini açır. Quraşdırmadan yoxlamaq üçün `Qar-Setup.exe /portable` çalışdır. Quraşdırılmış nüsxəni Windows-un **Installed apps** bölməsindən silmək olar. Parametrlərin silinməsi uninstall pəncərəsində ayrıca seçimdir.
 
+`./build.ps1 -Package` setup faylını, bu təlimatı və MIT bildirişini ZIP arxivinə yığır və arxivin SHA-256 dəyərini göstərir.
+
 Build və sınaqların əhatəsi [yoxlama qeydlərində](research/stage-2-build.md) göstərilib.

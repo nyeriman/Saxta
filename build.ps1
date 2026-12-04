@@ -1,5 +1,6 @@
 param(
-    [string]$Toolchain = (Join-Path $PSScriptRoot 'build/stage2/llvm-mingw-20261202-ucrt-x86_64')
+    [string]$Toolchain = (Join-Path $PSScriptRoot 'build/stage2/llvm-mingw-20261202-ucrt-x86_64'),
+    [switch]$Package
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,6 +20,15 @@ try {
         -ld3d11 -ldxgi -ld2d1 -ldwrite -ldcomp -ldwmapi -lshcore `
         -luser32 -lgdi32 -lshell32 -lole32 -luuid -ladvapi32 -lcomctl32
     if ($LASTEXITCODE -ne 0) { throw 'Qar build failed' }
+
+    if ($Package) {
+        $setup = Join-Path $output.FullName 'Qar-Setup.exe'
+        $version = (Get-Item -LiteralPath $setup).VersionInfo.ProductVersion
+        $zip = Join-Path $output.FullName "Qar-$version-alpha-candidate-x64.zip"
+        Compress-Archive -LiteralPath @($setup, "$PSScriptRoot/README.md", "$PSScriptRoot/LICENSE-LayerSnow") `
+            -DestinationPath $zip -Force
+        Get-FileHash -LiteralPath $zip
+    }
 } finally {
     Pop-Location
 }
