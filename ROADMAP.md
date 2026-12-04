@@ -11,5 +11,5 @@
 ## Növbəti addım
 
 1. ✓ LayerSnow-u mənbədən yığ və overlay pəncərəsinin açıldığını yoxla. [Build və Win32 sınağı](research/stage-2-build.md)
-2. Bir monitorda görünən qarın şəffaf fon üzərində çəkilməsini, real kliklərin altdakı tətbiqə çatmasını və rendererin hardware adapter seçimini təsdiqlə.
+2. ✓ D3D11 `Present` çağırışını hardware adapterdə təsdiqlə. Bir monitorda qarın şəffaf fonda görünüşünü və real kliklərin altdakı tətbiqə çatmasını ayrıca yoxla.
 3. Pəncərə izləmə, toqquşma və monitor başına render səthlərini kiçik addımlarla hazırla.

@@ -21,3 +21,9 @@ if ($LASTEXITCODE -ne 0) { throw 'LayerSnow build failed' }
 ```
 
 `/portable` rejimində yaradılan `LayerSnow.Overlay` pəncərəsi sınaq prosesinə aid idi, görünürdü və ön plandakı fokuslu pəncərə deyildi. `WS_EX_LAYERED`, `WS_EX_TRANSPARENT` və `WS_EX_NOACTIVATE` atributları təsdiqləndi. Görüntünün vizual keyfiyyəti, real kliklərin altdakı tətbiqə çatması və aktiv D3D11 adapterinin hardware və ya WARP olması bu sınaqda ayrıca ölçülmədi.
+
+## D3D11 və klik hədəfi
+
+- Müvəqqəti build-də WARP ehtiyat yolu söndürüldü və ilk uğurlu `Present` çağırışından sonra DXGI adapteri qeydə alındı. Nəticə `Present=S_OK`, `NVIDIA GeForce RTX 4070 SUPER`, vendor `10DE`, device `2783` oldu. Upstream iş ağacı təmiz qaldı.
+- `WindowFromPoint` eyni ekran nöqtəsində LayerSnow açılmazdan əvvəl sınaq pəncərəsini qaytardı. Overlay açıldıqdan sonra həmin sınaq pəncərəsini qaytarmadı. Bu yoxlama real klik göndərmirdi. Klikin çatmasını ayrıca `WM_LBUTTONDOWN` müşahidəsi ilə yoxlamaq lazımdır.
+- Vizual şəffaflıq və qarın görünüşü hələ yoxlanmayıb.
