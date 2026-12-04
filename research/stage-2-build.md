@@ -1,0 +1,23 @@
+# Stage 2 — LayerSnow build və işəsalma
+
+LayerSnow `f31ec8e` portativ LLVM-MinGW `20261202` (`ucrt-x86_64`) ilə Windows x64 üçün yığıldı. Alət arxivinin SHA-256 dəyəri GitHub metadatası ilə uyğun gəldi. Upstream mənbə kodunda dəyişiklik edilmədi. Hazır fayl Git-dən kənar `build/stage2/LayerSnow.exe` yolundadır. [LLVM-MinGW buraxılışı](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202)
+
+Layihə kökündən təkrar build üçün portativ alət qovluğunu `build/stage2` altında aç və PowerShell-də aşağıdakı əmrləri icra et.
+
+```powershell
+$build = (Resolve-Path build/stage2).Path
+$tools = Join-Path $build 'llvm-mingw-20261202-ucrt-x86_64/bin'
+Set-Location research/upstream/desktop-snow-overlay
+& "$tools/llvm-windres.exe" -I res res/app.rc "$build/app.res"
+if ($LASTEXITCODE -ne 0) { throw 'Resource compilation failed' }
+$sources = (Get-ChildItem src/*.cpp).FullName
+& "$tools/clang++.exe" --target=x86_64-w64-windows-gnu `
+    -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNTDDI_VERSION=0x0A000002 `
+    -include dxgi1_3.h -std=c++17 -O2 -DNDEBUG -municode -mwindows -static `
+    $sources "$build/app.res" -o "$build/LayerSnow.exe" `
+    -ld3d11 -ldxgi -ld2d1 -ldwrite -ldcomp -ldwmapi -lshcore `
+    -luser32 -lgdi32 -lshell32 -lole32 -luuid -ladvapi32 -lcomctl32
+if ($LASTEXITCODE -ne 0) { throw 'LayerSnow build failed' }
+```
+
+`/portable` rejimində yaradılan `LayerSnow.Overlay` pəncərəsi sınaq prosesinə aid idi, görünürdü və ön plandakı fokuslu pəncərə deyildi. `WS_EX_LAYERED`, `WS_EX_TRANSPARENT` və `WS_EX_NOACTIVATE` atributları təsdiqləndi. Görüntünün vizual keyfiyyəti, real kliklərin altdakı tətbiqə çatması və aktiv D3D11 adapterinin hardware və ya WARP olması bu sınaqda ayrıca ölçülmədi.

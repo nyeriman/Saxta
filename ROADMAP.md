@@ -10,6 +10,6 @@
 
 ## Növbəti addım
 
-1. MSVC C++ Build Tools və Windows SDK ilə hesabatda qeyd olunan LayerSnow commit-ini yığ.
-2. Bir monitorda overlay-in şəffaflığını, kliklərin altdakı tətbiqə keçməsini və D3D11 hardware renderini yoxla.
-3. Nəticəni commit-də qeyd et. Sonra pəncərə izləmə, toqquşma və monitor başına render səthlərini kiçik addımlarla hazırla.
+1. ✓ LayerSnow-u mənbədən yığ və overlay pəncərəsinin açıldığını yoxla. [Build və Win32 sınağı](research/stage-2-build.md)
+2. Bir monitorda görünən qarın şəffaf fon üzərində çəkilməsini, real kliklərin altdakı tətbiqə çatmasını və rendererin hardware adapter seçimini təsdiqlə.
+3. Pəncərə izləmə, toqquşma və monitor başına render səthlərini kiçik addımlarla hazırla.

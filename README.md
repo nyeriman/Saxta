@@ -2,7 +2,7 @@
 
 Windows 10 və 11 üçün interaktiv masaüstü effektləri tətbiqi. İlk effekt pəncərələrin və taskbar-ın üzərində yığılan, kursorla hərəkətə gətirilə bilən qardır.
 
-**Cari vəziyyət.** Stage 1 tamamlanıb. Tətbiq kodunun hazırlanması Stage 2-də başlayır. Texniki baza kimi LayerSnow-un C++17/Win32 nüvəsi və D3D11, Direct2D, DirectComposition render yolu seçilib.
+**Cari vəziyyət.** Stage 2 başlayıb. Texniki baza olan LayerSnow-un C++17/Win32 nüvəsi mənbədən yığılıb və overlay pəncərəsi işə düşüb. Tətbiqin render yolu D3D11, Direct2D və DirectComposition üzərində qurulacaq.
 
 - [Yol xəritəsi](ROADMAP.md)
 - [Texniki araşdırma və sınaq nəticələri](research/stage-1.md)
