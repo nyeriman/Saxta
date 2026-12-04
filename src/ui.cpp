@@ -114,7 +114,7 @@ void ShowSettingsWindow(HWND notify) {
     g_uiLang = CurrentLang();
     g_panel = std::make_unique<SnowPanel>();
     SnowPanel& p = *g_panel;
-    p.SetHeader(L"LayerSnow", Tr(S_SUBTITLE));
+    p.SetHeader(L"Qar", Tr(S_SUBTITLE));
     p.AddCaption({560, 36, 860, 56}, Tr(S_AUTHOR), true);
     p.AddLink({560, 60, 860, 80}, Tr(S_STAR_GITHUB), APP_REPO, true);
 
@@ -213,7 +213,7 @@ void ShowTrayFlyout(HWND notify) {
     g_uiLang = CurrentLang();
     g_flyout = std::make_unique<SnowPanel>();
     SnowPanel& p = *g_flyout;
-    p.SetHeader(L"LayerSnow", L"");
+    p.SetHeader(L"Qar", L"");
 
     p.AddToggle({18, 62, 298, 90}, Tr(S_SNOW_ON),
                 [] { return Cfg().enabled ? 1 : 0; }, [](int v) { Cfg().enabled = v != 0; });
@@ -244,7 +244,7 @@ void ShowTrayFlyout(HWND notify) {
     p.AddItem({8, 378, 308, 408}, Tr(S_ALL_SETTINGS), CMD_SETTINGS);
     p.AddItem({8, 410, 308, 440}, Tr(S_EXIT), CMD_EXIT);
     p.AddLink({20, 452, 200, 472}, L"★ GitHub", APP_REPO);
-    p.AddCaption({180, 452, 296, 472}, APP_AUTHOR, true);
+    p.AddCaption({180, 452, 296, 472}, L"flipkips", true);
 
     auto onEvent = [](int id) {
         if (id == 0) {
@@ -258,5 +258,5 @@ void ShowTrayFlyout(HWND notify) {
     };
     POINT pt;
     GetCursorPos(&pt);
-    if (!p.Create(L"LayerSnow", 316, 500, onEvent, &pt)) g_flyout.reset();
+    if (!p.Create(L"Qar", 316, 500, onEvent, &pt)) g_flyout.reset();
 }

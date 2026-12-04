@@ -245,7 +245,7 @@ int RunInstaller() {
                     ShellExecuteW(nullptr, L"open", InstalledExe().c_str(), L"/welcome", InstallDir().c_str(),
                                   SW_SHOWNORMAL);
                 else
-                    MessageBoxW(p.Hwnd(), Tr(S_INSTALL_DONE), L"LayerSnow", MB_OK | MB_ICONINFORMATION);
+                    MessageBoxW(p.Hwnd(), Tr(S_INSTALL_DONE), L"Qar", MB_OK | MB_ICONINFORMATION);
                 PostMessageW(p.Hwnd(), WM_CLOSE, 0, 0);
             }
         };

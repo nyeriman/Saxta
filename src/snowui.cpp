@@ -5,8 +5,8 @@
 #include <shellscalingapi.h>
 #include <windowsx.h>
 
-static const wchar_t kPanelClass[] = L"LayerSnow.Panel";
-static const wchar_t kPopupClass[] = L"LayerSnow.Flyout";
+static const wchar_t kPanelClass[] = L"Qar.Panel";
+static const wchar_t kPopupClass[] = L"Qar.Flyout";
 static constexpr float kPi = 3.14159265f;
 
 static D2D1_COLOR_F Rgb(int r, int g, int b, float a = 1) { return D2D1::ColorF(r / 255.f, g / 255.f, b / 255.f, a); }

@@ -6,16 +6,16 @@ const wchar_t* const kLangCodes[LANG_COUNT] = {L"EN", L"RU", L"UA", L"RO"};
 // Rows follow enum Str; columns: EN, RU, UA, RO
 static const wchar_t* const kText[][LANG_COUNT] = {
     // S_TRAY_TIP
-    {L"LayerSnow: snow on your screen", L"LayerSnow: снег на экране", L"LayerSnow: сніг на екрані", L"LayerSnow: zăpadă pe ecran"},
+    {L"Qar: snow on your screen", L"Qar: снег на экране", L"Qar: сніг на екрані", L"Qar: zăpadă pe ecran"},
     // S_WELCOME_TITLE
-    {L"LayerSnow is running ❄", L"LayerSnow запущен ❄", L"LayerSnow запущено ❄", L"LayerSnow rulează ❄"},
+    {L"Qar is running ❄", L"Qar запущен ❄", L"Qar запущено ❄", L"Qar rulează ❄"},
     // S_WELCOME_TEXT
     {L"The snowflake lives in the tray. Left click opens settings, right click opens the menu.",
      L"Снежинка в трее. Левый клик открывает настройки, правый показывает меню.",
      L"Сніжинка в треї. Лівий клік відкриває налаштування, правий показує меню.",
      L"Fulgul stă în zona de notificare. Clic stânga deschide setările, clic dreapta deschide meniul."},
     // S_SETTINGS_TITLE
-    {L"LayerSnow: settings", L"LayerSnow: настройки", L"LayerSnow: налаштування", L"LayerSnow: setări"},
+    {L"Qar: settings", L"Qar: настройки", L"Qar: налаштування", L"Qar: setări"},
     // S_SUBTITLE
     {L"Holiday snow, drifts and blizzards right on your desktop",
      L"Новогодний снег, сугробы и метель прямо на рабочем столе",
@@ -71,8 +71,8 @@ static const wchar_t* const kText[][LANG_COUNT] = {
     {L"All settings…", L"Все настройки…", L"Усі налаштування…", L"Toate setările…"},
     {L"Exit", L"Выход", L"Вихід", L"Ieșire"},
     // S_INSTALL_TITLE .. S_INSTALL_DONE
-    {L"Install LayerSnow", L"Установка LayerSnow", L"Встановлення LayerSnow", L"Instalare LayerSnow"},
-    {L"Update LayerSnow", L"Обновление LayerSnow", L"Оновлення LayerSnow", L"Actualizare LayerSnow"},
+    {L"Install Qar", L"Установка Qar", L"Встановлення Qar", L"Instalare Qar"},
+    {L"Update Qar", L"Обновление Qar", L"Оновлення Qar", L"Actualizare Qar"},
     {L"Holiday snow on your screen", L"Новогодний снег на вашем экране", L"Новорічний сніг на вашому екрані",
      L"Zăpadă de sărbători pe ecranul tău"},
     {L"What gets installed", L"Что будет установлено", L"Що буде встановлено", L"Ce se instalează"},
@@ -94,10 +94,10 @@ static const wchar_t* const kText[][LANG_COUNT] = {
     {L"Could not copy the file to\n", L"Не удалось скопировать файл в папку\n", L"Не вдалося скопіювати файл у папку\n",
      L"Fișierul nu a putut fi copiat în\n"},
     {L"Installation error", L"Ошибка установки", L"Помилка встановлення", L"Eroare la instalare"},
-    {L"Done! You can start LayerSnow from the Start menu.", L"Готово! LayerSnow можно запустить из меню «Пуск».",
-     L"Готово! LayerSnow можна запустити з меню «Пуск».", L"Gata! Poți porni LayerSnow din meniul Start."},
+    {L"Done! You can start Qar from the Start menu.", L"Готово! Qar можно запустить из меню «Пуск».",
+     L"Готово! Qar можна запустити з меню «Пуск».", L"Gata! Poți porni Qar din meniul Start."},
     // S_UNINSTALL_TITLE .. S_UNINSTALL_LINK
-    {L"Uninstall LayerSnow", L"Удаление LayerSnow", L"Видалення LayerSnow", L"Dezinstalare LayerSnow"},
+    {L"Uninstall Qar", L"Удаление Qar", L"Видалення Qar", L"Dezinstalare Qar"},
     {L"Remove the snow from this computer", L"Убрать снег с этого компьютера", L"Прибрати сніг із цього комп'ютера",
      L"Elimină zăpada de pe acest computer"},
     {L"What will be removed", L"Что будет удалено", L"Що буде видалено", L"Ce se elimină"},
@@ -107,11 +107,11 @@ static const wchar_t* const kText[][LANG_COUNT] = {
      L"Programul, comenzile rapide din meniul Start și de pe desktop, pornirea automată."},
     {L"Also delete my settings", L"Удалить и мои настройки", L"Видалити й мої налаштування", L"Șterge și setările mele"},
     {L"Uninstall", L"Удалить", L"Видалити", L"Dezinstalează"},
-    {L"LayerSnow removed", L"LayerSnow удалён", L"LayerSnow видалено", L"LayerSnow a fost eliminat"},
+    {L"Qar removed", L"Qar удалён", L"Qar видалено", L"Qar a fost eliminat"},
     {L"The snow has melted. Happy holidays! ❄", L"Снег растаял. С наступающим! ❄", L"Сніг розтанув. Зі святами! ❄",
      L"Zăpada s-a topit. Sărbători fericite! ❄"},
     {L"Close", L"Закрыть", L"Закрити", L"Închide"},
-    {L"Uninstall LayerSnow", L"Удалить LayerSnow", L"Видалити LayerSnow", L"Dezinstalează LayerSnow"},
+    {L"Uninstall Qar", L"Удалить Qar", L"Видалити Qar", L"Dezinstalează Qar"},
     // S_CURSOR_WIND
     {L"Wind follows cursor", L"Ветер за курсором", L"Вітер за курсором", L"Vântul după cursor"},
     // S_SHOW_FALLING

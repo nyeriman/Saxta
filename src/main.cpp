@@ -215,7 +215,7 @@ int App::Run(bool welcome) {
     WNDCLASSEXW oc = {sizeof(oc)};
     oc.lpfnWndProc = DefWindowProcW;
     oc.hInstance = g_inst;
-    oc.lpszClassName = L"LayerSnow.Overlay";
+    oc.lpszClassName = L"Qar.Overlay";
     RegisterClassExW(&oc);
     // Transparent topmost window: clicks pass through, hidden from Alt+Tab and the taskbar
     overlay_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TRANSPARENT |
@@ -299,7 +299,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         LocalFree(argv);
     }
 
-    // A copy with "uninstall" in its file name (uninstall.exe, LayerSnow-Uninstall.exe) uninstalls right away
+    // A copy with "uninstall" in its file name (uninstall.exe, Qar-Uninstall.exe) uninstalls right away
     std::wstring exe = ExePath();
     std::wstring name = exe.substr(exe.find_last_of(L"\\/") + 1);
     for (auto& ch : name) ch = (wchar_t)towlower(ch);
