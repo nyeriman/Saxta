@@ -87,6 +87,7 @@ private:
     void SpawnSlide(const Surface& s, int dir, float mass);
     bool MoveSlide(Flake& f, float dt);  // false: the drift is gone
     void Land(const Flake& f, Surface& s, int cell);
+    bool TryLand(const Flake& f, float previousX, float previousY, bool behind);
     void Relax(Surface& s, float dt);
     void Knock(float dt, POINT cur);
     void ShakeOff(const Surface& s, int maxChunks);

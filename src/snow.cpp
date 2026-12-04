@@ -86,6 +86,41 @@ void Snow::Spawn(float dt, const World& w) {
     }
 }
 
+bool Snow::TryLand(const Flake& f, float previousX, float previousY, bool behind) {
+    const float dx = f.x - previousX;
+    const float inverseDy = 1.0f / (f.y - previousY);
+    const float left = std::min(previousX, f.x), right = std::max(previousX, f.x);
+    Surface* target = nullptr;
+    int landingCell = 0;
+    float earliest = 2.0f;
+    for (auto& surface : surfaces) {
+        if (!surface.cells || previousY > surface.top || right < surface.left || left >= surface.left + surface.width)
+            continue;
+        const int first = std::max(0, std::min(surface.cells - 1, (int)((left - surface.left) / kCell)));
+        const int last = std::min(surface.cells - 1, (int)((right - surface.left) / kCell));
+        for (int cell = first; cell <= last; ++cell) {
+            const float height = surface.h[cell];
+            const float y = surface.top - height;
+            if (y < previousY || y > f.y) continue;
+            const float time = (y - previousY) * inverseDy;
+            if (time > earliest || (time == earliest && target && surface.z >= target->z)) continue;
+            const float x = previousX + dx * time;
+            const int cellLeft = surface.left + cell * kCell;
+            const int cellRight = cell == surface.cells - 1 ? surface.left + surface.width : cellLeft + kCell;
+            if (x < cellLeft || x >= cellRight) continue;
+            if (!behind && (height + 0.5f < surface.hideBelow[cell] || height - 0.5f > surface.visCeil[cell])) continue;
+            // Window edges catch fewer flakes than the ground.
+            if (!surface.ground && f.kind != FLAKE_CHUNK && Rand01() > 0.6f) continue;
+            target = &surface;
+            landingCell = cell;
+            earliest = time;
+        }
+    }
+    if (!target) return false;
+    Land(f, *target, landingCell);
+    return true;
+}
+
 void Snow::Update(float dt, const World& w, POINT cur, bool cursorValid) {
     const Settings& c = Cfg();
     time_ += dt;
@@ -142,7 +177,7 @@ void Snow::Update(float dt, const World& w, POINT cur, bool cursorValid) {
             ++i;
             continue;
         }
-        float prevY = f.y;
+        const float prevX = f.x, prevY = f.y;
         if (f.kind == FLAKE_CHUNK) {
             f.vy = std::min(f.vy + 900.0f * f.s * dt, 700.0f * f.s);
             f.vx *= std::max(0.0f, 1 - 1.5f * dt);
@@ -166,22 +201,8 @@ void Snow::Update(float dt, const World& w, POINT cur, bool cursorValid) {
         f.y += f.vy * dt;
 
         bool gone = f.y > H + 30 || f.x < -500 || f.x > W + 500;
-        if (!gone && (f.z > 0.62f || f.kind == FLAKE_CHUNK) && f.vy > 0) {
-            for (auto& s : surfaces) {
-                if (f.x < s.left || f.x >= s.left + s.width) continue;
-                int cell = std::min(s.cells - 1, (int)((f.x - s.left) / kCell));
-                float sy = s.top - s.h[cell];
-                if (prevY > sy || f.y < sy) continue;
-                // "Over windows" mode: the flake passes in front of a window that hides the drift
-                if (!behind && s.h[cell] + 0.5f < s.hideBelow[cell]) continue;
-                // Windows sit at different depths: an edge catches only some flakes, otherwise windows lower
-                // on screen stay bare under the top edges of other windows
-                if (!s.ground && f.kind != FLAKE_CHUNK && Rand01() > 0.6f) continue;
-                Land(f, s, cell);
-                gone = true;
-                break;
-            }
-        }
+        if (!gone && (f.z > 0.62f || f.kind == FLAKE_CHUNK) && f.y > prevY)
+            gone = TryLand(f, prevX, prevY, behind);
         if (gone) {
             flakes[i] = flakes.back();
             flakes.pop_back();
