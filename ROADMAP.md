@@ -8,6 +8,19 @@
 | **4 · UI və optimizasiya** | Tray, effekt ayarları, tam ekranda fasilə və enerji qənaəti. | 1080p, 4K və iki monitor ssenarilərində kadr vaxtı və resurs istifadəsi ölçülür. |
 | **5 · Alpha** | Quraşdırma paketi, qısa istifadə təlimatı və `v0.1.0` tag-i. | Windows 10 və 11-də quraşdırma, işəsalma və silmə yoxlanır. |
 
+## Növbəti düzəliş — qarın görünmə qaydası
+
+`v0.1.0-rc.1`-də qar açıq tətbiqlərin üzərində də görünür. Aşağıdakı düzəliş və sınaqlar Antigravity-də növbəti implementasiya işidir.
+
+| Ssenari | Qəbul meyarı |
+| --- | --- |
+| Açıq tətbiq | Yağan qar yalnız masaüstünün boş, görünən hissəsində çəkilir. Qar dənələri tətbiqin məzmununu örtmür. |
+| Kiçildilmiş pəncərə | Həmin pəncərənin qar yığını arxa planda artır. Pəncərənin əvvəlki yerində ekranda qar yığını görünmür. |
+| Bərpa olunmuş pəncərə | Arxa planda yığılmış qar həmin pəncərənin cari üst kənarında görünür. Yağan qar tətbiqin məzmun sahəsindən kənarda qalır. |
+| Üst-üstə düşən pəncərələr | Ön pəncərə arxadakı pəncərənin qar yığınının örtdüyü hissəsini gizlədir. |
+
+Əvvəl bir normal pəncərə ilə açıq → kiçildilmiş → bərpa olunmuş ardıcıllığını yoxla. Sonra iki üst-üstə düşən pəncərə və bütün ekranı örtən tətbiqlə təkrarla. Açıq tətbiqin məzmunu üzərində görünən ilk qar dənəsi sınağın uğursuz olması deməkdir.
+
 ## Alpha yoxlamaları
 
 1. ✓ Mənbədən build, GPU kadrı, şəffaf kompozisiya və monitor başına render səthləri [yoxlanıb](research/stage-2-build.md).

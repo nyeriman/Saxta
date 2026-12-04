@@ -1,8 +1,8 @@
 # Interactive Windows Desktop
 
-Windows 10 və 11 üçün interaktiv masaüstü effektləri tətbiqi. İlk effekt pəncərələrin və taskbar-ın üzərində yığılan, kursorla hərəkətə gətirilə bilən qardır.
+Windows 10 və 11 üçün interaktiv masaüstü effektləri tətbiqi. Hədəf davranışda yağan qar yalnız masaüstünün görünən hissələrində görünür. Kiçildilmiş pəncərənin qar ehtiyatı arxa planda artır və pəncərə bərpa olunanda onun üst kənarında görünür.
 
-**Cari vəziyyət.** Stage 2 başlayıb. Texniki baza olan LayerSnow-un C++17/Win32 nüvəsi mənbədən yığılıb və overlay pəncərəsi işə düşüb. Tətbiqin render yolu D3D11, Direct2D və DirectComposition üzərində qurulacaq.
+**Cari vəziyyət.** `v0.1.0-rc.1` yerli baxış namizədidir. Qarın açıq tətbiqlərin üzərində görünməsi bu namizəddə məlum problemdir. Növbəti implementasiya Antigravity-də [desktop davranışının qəbul meyarlarından](ROADMAP.md#növbəti-düzəliş--qarın-görünmə-qaydası) başlayır.
 
 - [Yol xəritəsi](ROADMAP.md)
 - [Texniki araşdırma və sınaq nəticələri](research/stage-1.md)
