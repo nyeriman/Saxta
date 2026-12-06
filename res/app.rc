@@ -17,13 +17,13 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "Qar"
-            VALUE "CompanyName", "Qar"
+            VALUE "FileDescription", "Şaxta"
+            VALUE "CompanyName", "Şaxta"
             VALUE "LegalCopyright", "Copyright (c) 2026 flipkips. MIT License"
             VALUE "FileVersion", "0.1.0"
-            VALUE "ProductName", "Qar"
+            VALUE "ProductName", "Şaxta"
             VALUE "ProductVersion", "0.1.0"
-            VALUE "OriginalFilename", "Qar-Setup.exe"
+            VALUE "OriginalFilename", "Saxta.exe"
         END
     END
     BLOCK "VarFileInfo"

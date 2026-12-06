@@ -18,10 +18,11 @@
 
 using Microsoft::WRL::ComPtr;
 
-#define APP_NAME    L"Qar"
+#define APP_NAME    L"Şaxta"
+#define APP_SLUG    L"Saxta"
 #define APP_VERSION L"0.1.0"
-#define APP_AUTHOR  L"Qar"
-#define APP_REPO    L"https://github.com/flipkips/desktop-snow-overlay"
+#define APP_AUTHOR  L"Şaxta"
+#define APP_REPO    L""
 #define IDI_APP     101
 
 // Messages for the hidden message window
@@ -35,8 +36,8 @@ using Microsoft::WRL::ComPtr;
 
 DWORD WindowsBuild();  // 22000+ is Windows 11
 
-constexpr wchar_t kMsgWndClass[] = L"Qar.MsgWnd";
-constexpr wchar_t kMutexName[]   = L"Local\\Qar.SingleInstance";
+constexpr wchar_t kMsgWndClass[] = L"Saxta.MsgWnd";
+constexpr wchar_t kMutexName[]   = L"Local\\Saxta.SingleInstance";
 
 struct RectI {
     int l = 0, t = 0, r = 0, b = 0;

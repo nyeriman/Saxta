@@ -13,7 +13,7 @@
 #include <cstring>
 
 static HINSTANCE g_inst;
-static constexpr wchar_t kOverlayClass[] = L"Qar.Overlay";
+static constexpr wchar_t kOverlayClass[] = L"Saxta.Overlay";
 HINSTANCE AppInstance() { return g_inst; }
 
 std::wstring ExePath() {
@@ -76,7 +76,7 @@ private:
     void DestroyOverlays();
     bool EnsureOverlays();
     bool MonitorsChanged() const;
-    void SetPlayMode(bool enable);
+    void UpdateOverlayInput();
     int FrameRate() const;
 
     struct Overlay {
@@ -85,6 +85,7 @@ private:
         RECT screen{};
         float scale = 1.0f;
         bool visible = false;
+        bool transparent = true;
         Renderer renderer;
     };
 
@@ -96,7 +97,8 @@ private:
     UINT taskbarCreated_ = 0;
     bool running_ = true, shown_ = false, wasIdle_ = false, reinit_ = false;
     bool redraw_ = true;
-    bool playMode_ = false;
+    bool autoHover_ = false;
+    HCURSOR handCursor_ = nullptr;
     PhysicsClock physics_;
     POINT physicsCursor_{};
     bool physicsCursorValid_ = false;
@@ -108,7 +110,7 @@ private:
 static App* g_app;
 static constexpr UINT_PTR kModalTimer = 7;
 static constexpr int kPlowHotkey = 8;
-static constexpr int kPlayHotkey = 9;
+static constexpr int kSantaHotkey = 10;
 
 LRESULT CALLBACK App::MsgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     return g_app ? g_app->HandleMsg(h, m, w, l) : DefWindowProcW(h, m, w, l);
@@ -118,22 +120,35 @@ LRESULT CALLBACK App::OverlayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_DPICHANGED) g_worldDirty = true;
     if (!g_app) return DefWindowProcW(hwnd, msg, wp, lp);
     auto& app = *g_app;
-    if (msg == WM_NCHITTEST) return app.playMode_ ? HTCLIENT : HTTRANSPARENT;
+    const bool interactive = app.autoHover_ || app.snow_.HoldingAny();
+    if (msg == WM_NCHITTEST) return interactive ? HTCLIENT : HTTRANSPARENT;
     if (msg == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
-    if (msg == WM_CAPTURECHANGED) app.snow_.ReleaseBall();
-    if (app.playMode_) {
-        if (msg == WM_RBUTTONDOWN) { app.SetPlayMode(false); return 0; }
+    if (msg == WM_SETCURSOR && LOWORD(lp) == HTCLIENT && interactive) {
+        SetCursor(app.handCursor_);
+        return TRUE;
+    }
+    if (msg == WM_CAPTURECHANGED) app.snow_.ReleaseInteractive();
+    if (interactive) {
+        if (msg == WM_RBUTTONDOWN) {
+            app.autoHover_ = false;
+            app.UpdateOverlayInput();
+            return 0;
+        }
         if (msg == WM_LBUTTONUP) {
-            app.snow_.ReleaseBall();
+            app.snow_.ReleaseInteractive();
             if (GetCapture() == hwnd) ReleaseCapture();
+            app.redraw_ = true;
             return 0;
         }
         if (msg == WM_LBUTTONDOWN || (msg == WM_MOUSEMOVE && GetCapture() == hwnd)) {
             POINT p{(short)LOWORD(lp), (short)HIWORD(lp)};
             ClientToScreen(hwnd, &p);
             const float x = (float)(p.x - app.world_.virt.l), y = (float)(p.y - app.world_.virt.t);
-            if (msg == WM_MOUSEMOVE) app.snow_.DragBall(x, y);
-            else if (app.snow_.GrabBall(x, y)) SetCapture(hwnd);
+            if (msg == WM_MOUSEMOVE) {
+                app.snow_.DragInteractive(x, y);
+            } else if (!app.snow_.ClickGift(x, y) && !app.snow_.ClickSanta(x, y) && app.snow_.GrabInteractive(x, y)) {
+                SetCapture(hwnd);
+            }
             app.redraw_ = true;
             return 0;
         }
@@ -141,18 +156,14 @@ LRESULT CALLBACK App::OverlayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-void App::SetPlayMode(bool enable) {
-    playMode_ = enable;
-    physicsCursorValid_ = false;
-    if (!enable) {
-        snow_.ReleaseBall();
-        for (const auto& overlay : overlays_)
-            if (GetCapture() == overlay.hwnd) ReleaseCapture();
-    }
-    for (const auto& overlay : overlays_) {
+void App::UpdateOverlayInput() {
+    const bool wantTransparent = !(autoHover_ || snow_.HoldingAny());
+    for (auto& overlay : overlays_) {
+        if (overlay.transparent == wantTransparent) continue;
+        overlay.transparent = wantTransparent;
         const auto style = GetWindowLongPtrW(overlay.hwnd, GWL_EXSTYLE);
         SetWindowLongPtrW(overlay.hwnd, GWL_EXSTYLE,
-                          enable ? style & ~WS_EX_TRANSPARENT : style | WS_EX_TRANSPARENT);
+                          wantTransparent ? (style | WS_EX_TRANSPARENT) : (style & ~WS_EX_TRANSPARENT));
         SetWindowPos(overlay.hwnd, nullptr, 0, 0, 0, 0,
                      SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
     }
@@ -160,7 +171,7 @@ void App::SetPlayMode(bool enable) {
 
 int App::FrameRate() const {
     if (Cfg().energySaver) return 15;
-    return std::max(playMode_ ? 30 : 15, Cfg().fps);
+    return std::max((autoHover_ || snow_.HoldingAny()) ? 30 : 15, Cfg().fps);
 }
 
 LRESULT App::HandleMsg(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -171,16 +182,16 @@ LRESULT App::HandleMsg(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_HOTKEY:
         if (wp == kPlowHotkey && Cfg().enabled) snow_.StartPlows();
-        if (wp == kPlayHotkey && shown_) SetPlayMode(!playMode_);
+        if (wp == kSantaHotkey && Cfg().enabled && Cfg().santaSleigh) { snow_.TriggerSanta(world_); redraw_ = true; }
         return 0;
     case WM_APP_TRAY:
         switch (LOWORD(lp)) {
-        case WM_CONTEXTMENU: ShowTrayFlyout(msgWnd_); break;
+        case WM_CONTEXTMENU:
         case NIN_SELECT:
-        case NIN_KEYSELECT: ShowSettingsWindow(msgWnd_); break;
+        case NIN_KEYSELECT: ShowTrayFlyout(msgWnd_); break;
         }
         return 0;
-    case WM_APP_SHOWSETTINGS: ShowSettingsWindow(msgWnd_); return 0;
+    case WM_APP_SHOWSETTINGS: ShowTrayFlyout(msgWnd_); return 0;
     case WM_APP_CFGCHANGED:   snow_.Sync(world_); redraw_ = true; return 0;
     case WM_APP_SHAKE:        snow_.ShakeAll(); return 0;
     case WM_APP_TRAYCMD:      HandleCmd((int)wp); return 0;
@@ -219,14 +230,13 @@ void App::HandleCmd(int cmd) {
     switch (cmd) {
     case CMD_SHAKE:    snow_.ShakeAll(); break;
     case CMD_PLOW:     if (Cfg().enabled) snow_.StartPlows(); break;
-    case CMD_PLAY:     if (shown_) SetPlayMode(!playMode_); break;
-    case CMD_SETTINGS: ShowSettingsWindow(msgWnd_); break;
     case CMD_EXIT:     running_ = false; break;
     }
 }
 
 void App::DestroyOverlays() {
-    if (playMode_) SetPlayMode(false);
+    autoHover_ = false;
+    snow_.ReleaseInteractive();
     for (auto& overlay : overlays_) {
         overlay.renderer.Shutdown();
         if (overlay.hwnd) DestroyWindow(overlay.hwnd);
@@ -298,10 +308,9 @@ void App::Tick() {
     if (g_worldDirty || worldTimer_ >= 0.25) {  // on window events, plus a fallback poll 4 times a second
         g_worldDirty = false;
         worldTimer_ = 0;
-        World previous;
-        if (Cfg().windowLights) previous = std::move(world_);
+        World previous = std::move(world_);
         world_.Refresh();
-        if (Cfg().windowLights && world_.LayoutChanged(previous)) redraw_ = true;
+        if (world_.LayoutChanged(previous)) redraw_ = true;
         if (MonitorsChanged()) {
             reinit_ = true;
             snow_.SetScale(PrimaryScale());
@@ -341,9 +350,25 @@ void App::Tick() {
     }
 
     POINT cur{};
-    const bool cv = GetCursorPos(&cur) != 0 && !playMode_;
+    const bool rawCursor = GetCursorPos(&cur) != 0;
     cur.x -= world_.virt.l;
     cur.y -= world_.virt.t;
+    if (rawCursor) {
+        bool overWindow = false;
+        for (const auto& wi : world_.wins)
+            if (wi.rc.contains((float)cur.x, (float)cur.y)) { overWindow = true; break; }
+        bool wantHover = snow_.HoldingAny();
+        if (!wantHover && !overWindow)
+            wantHover = snow_.IsInteractiveAt((float)cur.x, (float)cur.y);
+        if (!autoHover_ && wantHover && (GetAsyncKeyState(VK_LBUTTON) & 0x8000))
+            wantHover = false;
+        autoHover_ = wantHover;
+    } else {
+        autoHover_ = false;
+    }
+    UpdateOverlayInput();
+
+    const bool cv = rawCursor && !snow_.HoldingAny();
     if (!cv) physicsCursorValid_ = false;
     const int steps = physics_.Advance(elapsed);
     bool ballsMoving = snow_.BallsFalling();
@@ -356,7 +381,7 @@ void App::Tick() {
             sample.y = std::lround(physicsCursor_.y + (cur.y - physicsCursor_.y) * fraction);
         }
         snow_.Update((float)PhysicsClock::step, world_, sample, cv && physicsCursorValid_);
-        ballsMoving |= snow_.UpdateBalls((float)PhysicsClock::step, world_.virt.h());
+        ballsMoving |= snow_.UpdateBalls((float)PhysicsClock::step, world_.virt.h(), world_.virt.w());
         if (plowing) snow_.UpdatePlows((float)PhysicsClock::step);
     }
     if (steps) {
@@ -371,8 +396,9 @@ void App::Tick() {
             if (overlay.visible && !overlay.renderer.Draw(snow_, world_)) reinit_ = true;
     }
     wasIdle_ = idle;
-    interval_ = idle && c.intensity == 0 && !playMode_ ? 0.25 : 1.0 / FrameRate();
-    if (!idle && !plowing && !ballsMoving && !playMode_ && !snow_.VisibleMotion()) interval_ = std::max(interval_, 0.1);
+    interval_ = idle && c.intensity == 0 && !autoHover_ ? 0.25 : 1.0 / FrameRate();
+    if (!idle && !plowing && !ballsMoving && !autoHover_ && !snow_.VisibleMotion())
+        interval_ = std::max(interval_, 0.1);
 }
 
 int App::Run(bool welcome) {
@@ -385,9 +411,11 @@ int App::Run(bool welcome) {
     RegisterClassExW(&wc);
     msgWnd_ = CreateWindowExW(0, kMsgWndClass, APP_NAME, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, g_inst, nullptr);
 
+    handCursor_ = LoadCursorW(nullptr, IDC_HAND);
+
     WNDCLASSEXW oc = {sizeof(oc)};
     oc.lpfnWndProc = OverlayProc;
-    oc.hCursor = LoadCursorW(nullptr, IDC_CROSS);
+    oc.hCursor = handCursor_;
     oc.hInstance = g_inst;
     oc.lpszClassName = kOverlayClass;
     if (!msgWnd_ || !RegisterClassExW(&oc)) {
@@ -404,7 +432,7 @@ int App::Run(bool welcome) {
     const HPOWERNOTIFY displayNotification = RegisterPowerSettingNotification(
         msgWnd_, &GUID_SESSION_DISPLAY_STATUS, DEVICE_NOTIFY_WINDOW_HANDLE);
     RegisterHotKey(msgWnd_, kPlowHotkey, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'P');
-    RegisterHotKey(msgWnd_, kPlayHotkey, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'B');
+    RegisterHotKey(msgWnd_, kSantaHotkey, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'S');
     if (welcome)
         TrayBalloon(Tr(S_WELCOME_TITLE), Tr(S_WELCOME_TEXT));
 
@@ -430,8 +458,6 @@ int App::Run(bool welcome) {
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT) { running_ = false; break; }
-            HWND sw = SettingsWindow();
-            if (sw && IsDialogMessageW(sw, &msg)) continue;
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
@@ -445,11 +471,10 @@ int App::Run(bool welcome) {
     }
 
     for (HWINEVENTHOOK h : hooks) UnhookWinEvent(h);
-    if (HWND sw = SettingsWindow()) DestroyWindow(sw);
     TrayRemove();
     if (displayNotification) UnregisterPowerSettingNotification(displayNotification);
     UnregisterHotKey(msgWnd_, kPlowHotkey);
-    UnregisterHotKey(msgWnd_, kPlayHotkey);
+    UnregisterHotKey(msgWnd_, kSantaHotkey);
     DestroyOverlays();
     CloseHandle(timer);
     DestroyWindow(msgWnd_);
@@ -461,11 +486,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     g_inst = inst;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
-    bool uninstall = false, quiet = false, portable = false, welcome = false, autostart = false;
+    bool uninstall = false, install = false, quiet = false, portable = false, welcome = false, autostart = false;
     int argc = 0;
     if (LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc)) {
         for (int i = 1; i < argc; ++i) {
             if (!_wcsicmp(argv[i], L"/uninstall")) uninstall = true;
+            else if (!_wcsicmp(argv[i], L"/install")) install = true;
             else if (!_wcsicmp(argv[i], L"/quiet")) quiet = true;
             else if (!_wcsicmp(argv[i], L"/portable")) portable = true;
             else if (!_wcsicmp(argv[i], L"/welcome")) welcome = true;
@@ -474,20 +500,22 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         LocalFree(argv);
     }
 
-    // A copy with "uninstall" in its file name (uninstall.exe, Qar-Uninstall.exe) uninstalls right away
+    // Double-clicking Saxta.exe launches directly; *Setup* triggers installer; *Uninstall* removes.
     std::wstring exe = ExePath();
     std::wstring name = exe.substr(exe.find_last_of(L"\\/") + 1);
     for (auto& ch : name) ch = (wchar_t)towlower(ch);
     if (name.find(L"uninstall") != std::wstring::npos) uninstall = true;
+    else if (name.find(L"setup") != std::wstring::npos || name.find(L"install") != std::wstring::npos) install = true;
 
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     LoadSettings();  // the installer needs the language too
     int rc = 0;
     if (uninstall) {
         rc = RunUninstaller(quiet);
-    } else if (!IsInstalledCopy() && !portable && !autostart) {
+    } else if (install && !portable && !autostart) {
         rc = RunInstaller(quiet);
     } else {
+        (void)portable;
         HANDLE mutex = CreateMutexW(nullptr, TRUE, kMutexName);
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
             // Already running: open settings in that copy

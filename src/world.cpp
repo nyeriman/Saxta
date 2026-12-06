@@ -24,7 +24,7 @@ static BOOL CALLBACK EnumWinProc(HWND hwnd, LPARAM lp) {
     bool taskbar = IsTaskbarClass(cls);
     LONG ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
     if (!taskbar) {
-        if (IsDesktopClass(cls)) return TRUE;
+        if (IsDesktopClass(cls) || !wcscmp(cls, L"Saxta.Overlay")) return TRUE;
         if (!wcscmp(cls, L"tooltips_class32") || !wcscmp(cls, L"SysShadow")) return TRUE;  // tooltips and window shadows
         if ((ex & WS_EX_TRANSPARENT) && (ex & WS_EX_LAYERED)) return TRUE;               // other apps' click-through overlays
         BYTE alpha = 255;
@@ -37,6 +37,17 @@ static BOOL CALLBACK EnumWinProc(HWND hwnd, LPARAM lp) {
     RECT r;
     if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof(r))))
         GetWindowRect(hwnd, &r);
+    const bool xamlFlyout = !wcscmp(cls, L"TopLevelWindowForOverflowXamlIsland") || !wcscmp(cls, L"Windows.UI.Core.CoreWindow");
+    const bool xamlPopup = !xamlFlyout && (wcsstr(cls, L"Xaml") || wcsstr(cls, L"Popup"));
+    if (xamlFlyout || xamlPopup) {
+        const UINT dpi = GetDpiForWindow(hwnd);
+        const float px = xamlFlyout ? 14.0f : 6.0f;
+        const int pad = (int)(px * (dpi ? dpi / 96.0f : 1.0f) + 0.5f);
+        r.left += pad;
+        r.top += pad;
+        r.right -= pad;
+        r.bottom -= pad;
+    }
     if (!taskbar && (r.right - r.left < 100 || r.bottom - r.top < 40)) return TRUE;
 
     const RectI& v = world->virt;
@@ -44,8 +55,7 @@ static BOOL CALLBACK EnumWinProc(HWND hwnd, LPARAM lp) {
     wi.hwnd = hwnd;
     wi.rc = {r.left - v.l, r.top - v.t, r.right - v.l, r.bottom - v.t};
     wi.taskbar = taskbar;
-    wi.transient = !taskbar && ((ex & WS_EX_TOOLWINDOW) || !wcscmp(cls, L"Windows.UI.Core.CoreWindow") ||
-                                !wcscmp(cls, L"#32768"));
+    wi.transient = !taskbar && ((ex & WS_EX_TOOLWINDOW) || xamlFlyout || xamlPopup || !wcscmp(cls, L"#32768"));
     if (taskbar && world->firstTaskbarZ < 0) world->firstTaskbarZ = (int)world->wins.size();
     world->wins.push_back(wi);
     return TRUE;
@@ -128,10 +138,15 @@ static void DetectGameOrFullscreen(World& world) {
     const RectI foreground{r.left, r.top, r.right, r.bottom};
     const bool fullscreen = !IsZoomed(fg) && foreground.covers({m.left, m.top, m.right, m.bottom}, 1);
 
-    // The game captured the mouse: the cursor is clipped to its window
+    // The game captured the mouse: the cursor is clipped to its window.
+    // Ignore system move/size loops (dragging a window clips the cursor to rcWork/rcMonitor).
+    GUITHREADINFO gti = {sizeof(gti)};
+    const bool inMoveSize = GetGUIThreadInfo(0, &gti) && (gti.flags & GUI_INMOVESIZE);
     RECT clip{};
-    const bool clipped = GetClipCursor(&clip) &&
-        (clip.right - clip.left < world.virt.w() - 2 || clip.bottom - clip.top < world.virt.h() - 2);
+    const bool clipped = !inMoveSize && GetClipCursor(&clip) &&
+        (clip.right - clip.left < m.right - m.left - 2 || clip.bottom - clip.top < m.bottom - m.top - 2) &&
+        (clip.right - clip.left < mi.rcWork.right - mi.rcWork.left - 2 ||
+         clip.bottom - clip.top < mi.rcWork.bottom - mi.rcWork.top - 2);
 
     if (!fullscreen && !clipped && st != QUNS_RUNNING_D3D_FULL_SCREEN && !IsGameProcess(fg)) return;
     for (auto& monitor : world.monitors) {

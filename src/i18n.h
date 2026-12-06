@@ -1,7 +1,7 @@
 #pragma once
 #include "common.h"
 
-enum Lang { LANG_EN, LANG_RU, LANG_UA, LANG_RO, LANG_COUNT };
+enum Lang { LANG_AZ, LANG_EN, LANG_RU, LANG_UA, LANG_RO, LANG_COUNT };
 
 enum Str {
     S_TRAY_TIP, S_WELCOME_TITLE, S_WELCOME_TEXT,
@@ -18,10 +18,10 @@ enum Str {
     S_UNINSTALL_TITLE, S_UNINSTALL_SUB, S_UNINSTALL_CARD, S_UNINSTALL_DESC, S_DELETE_SETTINGS, S_UNINSTALL,
     S_REMOVED_TITLE, S_REMOVED_TEXT, S_CLOSE, S_UNINSTALL_LINK,
     S_CURSOR_WIND, S_SHOW_FALLING, S_AUTHOR, S_STAR_GITHUB,
-    S_PLOW, S_WINDOW_LIGHTS, S_PLAY, S_ENERGY_SAVER, S_COUNT
+    S_PLOW, S_WINDOW_LIGHTS, S_PLAY, S_ENERGY_SAVER, S_SANTA_SLEIGH, S_STICKMEN, S_COUNT
 };
 
-extern const wchar_t* const kLangCodes[LANG_COUNT];  // EN, RU, UA, RO
+extern const wchar_t* const kLangCodes[LANG_COUNT];  // AZ, EN, RU, UA, RO
 
 int CurrentLang();  // from settings, otherwise the Windows UI language
 const wchar_t* Tr(Str s);

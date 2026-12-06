@@ -54,8 +54,78 @@ struct Snowplow {
 };
 
 struct Snowball {
-    float x, y, radius, mass, vy = 0;
+    float x, y, radius, mass, vx = 0, vy = 0;
     int level = 0;
+    uint32_t id = 0;
+};
+
+struct Sparkle {
+    float x = 0, y = 0, vx = 0, vy = 0, life = 0, maxLife = 1, size = 2;
+    uint8_t color = 0;  // 0: gold, 1: icy white, 2: crimson
+};
+
+struct SantaSleigh {
+    bool active = false;
+    float x = 0, y = 0, baseY = 0, vx = 0, scale = 1.0f;
+    float phase = 0;       // gallop / wave animation phase
+    float cheerTimer = 0;  // >0 when cursor greets Santa
+    float cooldown = 6.0f; // first flight ~6s after startup, then 35..55s
+    float sparkleAcc = 0;
+    int dir = 1;           // +1 left->right, -1 right->left
+    int giftsDropped = 0;
+    float nextGiftX = 0;
+    static constexpr int kMaxSparkles = 24;
+    Sparkle sparkles[kMaxSparkles]{};
+    int sparkleCount = 0;
+};
+
+enum StickState : uint8_t {
+    STICK_WALK, STICK_SCOOP, STICK_THROW, STICK_HIT, STICK_CHEER,
+    STICK_BUILD, STICK_FETCH_GIFT, STICK_CARRY_OFF,
+    STICK_HELD, STICK_FALLING, STICK_ON_BALL
+};
+
+struct GiftBox {
+    uint32_t id = 0;
+    float x = 0, y = 0, vx = 0, vy = 0, scale = 1.0f;
+    float chutePhase = 0;
+    uint8_t colorIdx = 0;  // 0..3 festive wrap colors
+    bool landed = false;
+    bool carried = false;
+    uint32_t carrierId = 0;
+};
+
+struct MiniSnowman {
+    uint32_t id = 0;
+    uintptr_t surface = 0;
+    uint32_t ballId = 0;
+    float x = 0, y = 0, vy = 0, scale = 1.0f;
+    float progress = 0.0f; // 0..3 (1=base, 2=torso, 3=head+hat+carrot)
+    bool held = false;
+    bool falling = false;
+};
+
+struct Stickman {
+    uint32_t id = 0;
+    uintptr_t surface = 0;
+    float x = 0, y = 0, vx = 0, vy = 0, scale = 1.0f;
+    float stateTimer = 0, stayTimer = 0, anim = 0, chutePhase = 0;
+    int8_t dir = 1;
+    uint8_t colorIdx = 0;  // beanie/scarf accent (0..3)
+    StickState state = STICK_WALK;
+    float targetX = 0, targetY = 0;
+    bool targetCursor = false;
+    bool builder = false;
+    bool hasParachute = false;
+    uint32_t giftId = 0;
+    uint32_t buildId = 0;
+    uint32_t ballId = 0;
+};
+
+struct StickBall {
+    float x = 0, y = 0, vx = 0, vy = 0, scale = 1.0f;
+    uint32_t ownerId = 0;
+    bool towardCursor = false;
 };
 
 class Snow {
@@ -71,10 +141,25 @@ public:
     void UpdatePlows(float dt);
     const std::vector<Snowplow>& Plows() const { return plows_; }
     const std::vector<Snowball>& Balls() const { return balls_; }
+    const SantaSleigh& Santa() const { return santa_; }
+    const std::vector<Stickman>& Stickmen() const { return stickmen_; }
+    const std::vector<StickBall>& StickBalls() const { return stickBalls_; }
+    const std::vector<GiftBox>& Gifts() const { return gifts_; }
+    const std::vector<MiniSnowman>& MiniSnowmen() const { return miniSnowmen_; }
+    enum HeldKind : uint8_t { HELD_NONE, HELD_BALL, HELD_STICKMAN, HELD_MINI };
+    void TriggerSanta(const World& w);
+    bool HoldingBall() const { return heldBall_ >= 0; }
+    bool HoldingAny() const { return heldBall_ >= 0 || heldKind_ != HELD_NONE; }
+    bool IsInteractiveAt(float x, float y) const;
+    bool ClickGift(float x, float y);
+    bool ClickSanta(float x, float y);
+    bool GrabInteractive(float x, float y);
+    void DragInteractive(float x, float y);
+    void ReleaseInteractive();
     bool GrabBall(float x, float y);
     void DragBall(float x, float y);
     void ReleaseBall();
-    bool UpdateBalls(float dt, int bottom);
+    bool UpdateBalls(float dt, int bottom, int virtW = 0);
     bool BallsFalling() const;
     bool Idle() const;
     bool VisibleMotion() const;  // something on screen is moving
@@ -98,12 +183,27 @@ private:
     void ComputeOcclusion(Surface& s, const World& w, int zLimit);
     static float ChunkMass(float sc) { return 6.0f * sc * sc; }
     float ScaleAt(float x, float y) const;  // scale of the monitor at this point
+    void UpdateSanta(float dt, const World& w, POINT cur, bool cursorValid);
+    void UpdateGifts(float dt, const World& w);
+    void UpdateStickmen(float dt, const World& w, POINT cur, bool cursorValid);
+    void ShatterBall(const Snowball& ball, Surface* hitSurf, float impactY);
 
     float scale_ = 1.0f;  // primary monitor scale, used when no monitor matches
     std::vector<MonitorInfo> mons_;
     std::vector<Snowplow> plows_;
     std::vector<Snowball> balls_;
+    SantaSleigh santa_;
+    std::vector<Stickman> stickmen_;
+    std::vector<StickBall> stickBalls_;
+    std::vector<GiftBox> gifts_;
+    std::vector<MiniSnowman> miniSnowmen_;
+    uint32_t nextEntityId_ = 1;
+    HeldKind heldKind_ = HELD_NONE;
+    uint32_t heldEntityId_ = 0;
     int heldBall_ = -1;
+    float ballDragVx_ = 0, ballDragVy_ = 0, prevBallX_ = 0, prevBallY_ = 0;
+    uint64_t prevBallMs_ = 0;
+    bool havePrevBall_ = false;
     float time_ = 0;
     float angleDeg_ = 0;     // current wind angle (setting plus cursor)
     float cursorAngle_ = 0;  // cursor part of the angle, eased toward its target

@@ -11,7 +11,7 @@ std::wstring SettingsDir() {
     PWSTR p = nullptr;
     std::wstring dir;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &p))) {
-        dir = std::wstring(p) + L"\\" APP_NAME;
+        dir = std::wstring(p) + L"\\" APP_SLUG;
         CoTaskMemFree(p);
     }
     return dir;
@@ -41,13 +41,15 @@ static std::vector<Field> Fields(Settings& s) {
         {L"drifts", &s.drifts, nullptr, 0, 100},
         {L"onWindows", nullptr, &s.onWindows, 0, 1},
         {L"windowLights", nullptr, &s.windowLights, 0, 1},
+        {L"santaSleigh", nullptr, &s.santaSleigh, 0, 1},
+        {L"stickmen", nullptr, &s.stickmen, 0, 1},
         {L"onTaskbar", nullptr, &s.onTaskbar, 0, 1},
         {L"cursorKnock", nullptr, &s.cursorKnock, 0, 1},
         {L"cursorRadius", &s.cursorRadius, nullptr, 8, 80},
         {L"pauseFullscreen", nullptr, &s.pauseFullscreen, 0, 1},
         {L"energySaver", nullptr, &s.energySaver, 0, 1},
         {L"fps", &s.fps, nullptr, 15, 144},
-        {L"lang", &s.lang, nullptr, -1, 3},
+        {L"lang", &s.lang, nullptr, -1, 4},
     };
 }
 
@@ -108,7 +110,7 @@ int CurrentPreset() {
 bool IsAutostartEnabled() {
     wchar_t buf[MAX_PATH * 2];
     DWORD size = sizeof(buf);
-    return RegGetValueW(HKEY_CURRENT_USER, kRunKey, APP_NAME, RRF_RT_REG_SZ, nullptr, buf, &size) == ERROR_SUCCESS;
+    return RegGetValueW(HKEY_CURRENT_USER, kRunKey, APP_SLUG, RRF_RT_REG_SZ, nullptr, buf, &size) == ERROR_SUCCESS;
 }
 
 void SetAutostart(bool on, const std::wstring& exe) {
@@ -116,9 +118,9 @@ void SetAutostart(bool on, const std::wstring& exe) {
     if (RegOpenKeyExW(HKEY_CURRENT_USER, kRunKey, 0, KEY_SET_VALUE, &key) != ERROR_SUCCESS) return;
     if (on) {
         std::wstring cmd = L"\"" + exe + L"\" /autostart";
-        RegSetValueExW(key, APP_NAME, 0, REG_SZ, (const BYTE*)cmd.c_str(), (DWORD)((cmd.size() + 1) * sizeof(wchar_t)));
+        RegSetValueExW(key, APP_SLUG, 0, REG_SZ, (const BYTE*)cmd.c_str(), (DWORD)((cmd.size() + 1) * sizeof(wchar_t)));
     } else {
-        RegDeleteValueW(key, APP_NAME);
+        RegDeleteValueW(key, APP_SLUG);
     }
     RegCloseKey(key);
 }

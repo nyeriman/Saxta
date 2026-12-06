@@ -13,17 +13,28 @@ static float MonitorTarget(const MonitorInfo& m) {
     return Cfg().intensity / 100.0f * 1500.0f * m.LogicalArea() / (1920.0f * 1080.0f);
 }
 
+static bool MonitorCovered(const MonitorInfo& m, const World& w) {
+    if (m.gameOrFullscreen) return true;
+    if (Cfg().mode != MODE_BEHIND) return false;
+    for (const auto& wi : w.wins)
+        if (!wi.taskbar && wi.rc.covers(m.work, 4)) return true;
+    return false;
+}
+
 void Snow::SpawnFlake(const World& w, bool anywhere) {
     const Settings& c = Cfg();
-    // Pick a monitor weighted by area and spawn above it,
+    // Pick an uncovered monitor weighted by area and spawn above it,
     // so monitors of different heights all get snow
     RectI mr = {0, 0, w.virt.w(), w.virt.h()};
     float sc = scale_;
     if (!w.monitors.empty()) {
         float total = 0;
-        for (const auto& m : w.monitors) total += m.LogicalArea();
+        for (const auto& m : w.monitors)
+            if (!MonitorCovered(m, w)) total += m.LogicalArea();
+        if (total <= 0) return;
         float pick = Rand01() * total;
         for (const auto& m : w.monitors) {
+            if (MonitorCovered(m, w)) continue;
             mr = m.rc;
             sc = m.scale;
             pick -= m.LogicalArea();
@@ -50,6 +61,13 @@ void Snow::SpawnFlake(const World& w, bool anywhere) {
     float drift = mr.h() * tanA;
     f.x = RandRange(std::min((float)mr.l, mr.l - drift) - 40, std::max((float)mr.r, mr.r - drift) + 40);
     f.y = anywhere ? RandRange(mr.t - 20.0f, mr.t + mr.h() * 0.9f) : mr.t - f.size - Rand01() * 30;
+    if (anywhere && c.mode == MODE_BEHIND) {
+        for (const auto& wi : w.wins)
+            if (!wi.taskbar && f.x >= wi.rc.l && f.x < wi.rc.r && f.y >= wi.rc.t) {
+                f.y = mr.t - f.size - Rand01() * 30;
+                break;
+            }
+    }
     f.vy = SpeedBase(sc) * (0.45f + 0.55f * f.z);
     f.vx = f.vy * tanA;
     f.phase = Rand01() * 2 * kPi;
@@ -60,9 +78,10 @@ void Snow::SpawnFlake(const World& w, bool anywhere) {
 }
 
 void Snow::Spawn(float dt, const World& w) {
-    // How many flakes to keep in the air and how often to add them, per monitor
+    // How many flakes to keep in the air and how often to add them, per uncovered monitor
     float target = 0, rate = 0;
     for (const auto& m : w.monitors) {
+        if (MonitorCovered(m, w)) continue;
         float t = MonitorTarget(m);
         target += t;
         rate += t * SpeedBase(m.scale) * 0.72f / (m.rc.h() + 40);
@@ -108,7 +127,7 @@ bool Snow::TryLand(const Flake& f, float previousX, float previousY, bool behind
             const int cellLeft = surface.left + cell * kCell;
             const int cellRight = cell == surface.cells - 1 ? surface.left + surface.width : cellLeft + kCell;
             if (x < cellLeft || x >= cellRight) continue;
-            if (!behind && (height + 0.5f < surface.hideBelow[cell] || height - 0.5f > surface.visCeil[cell])) continue;
+            if (height + 0.5f < surface.hideBelow[cell] || height - 0.5f > surface.visCeil[cell]) continue;
             // Window edges catch fewer flakes than the ground.
             if (!surface.ground && f.kind != FLAKE_CHUNK && Rand01() > 0.6f) continue;
             target = &surface;
@@ -187,22 +206,40 @@ void Snow::Update(float dt, const World& w, POINT cur, bool cursorValid) {
             f.vx += (tvx - f.vx) * relaxK;
             f.vy += (tvy - f.vy) * relaxK;
             f.rot += f.vrot * dt;
-            if (push) {  // the moving cursor blows flakes aside
+            if (push) {  // the moving cursor blows flakes aside with a gentle swirl wake
                 float dx = f.x - cur.x, dy = f.y - cur.y;
                 float d2 = dx * dx + dy * dy;
                 if (d2 < pushR * pushR) {
-                    float infl = 1 - std::sqrt(d2) / pushR;
-                    f.vx += curVx_ * infl * 0.12f;
-                    f.vy += curVy_ * infl * 0.12f;
+                    float dist = std::sqrt(d2);
+                    float infl = 1 - dist / pushR;
+                    float swirl = (curVx_ >= 0 ? 1.0f : -1.0f) * infl * 45.0f * f.s;
+                    float invD = dist > 1.0f ? 1.0f / dist : 0.0f;
+                    f.vx += curVx_ * infl * 0.14f - dy * invD * swirl;
+                    f.vy += curVy_ * infl * 0.14f + dx * invD * swirl - infl * 18.0f * f.s;
                 }
             }
         }
         f.x += f.vx * dt;
         f.y += f.vy * dt;
 
+        if (f.kind == FLAKE_CHUNK && f.y >= 0 && W > f.size) {
+            const float pad = f.size * 0.5f;
+            if (f.x < pad && f.vx < 0) {
+                f.x = pad;
+                f.vx = -f.vx * 0.25f;
+            } else if (f.x > W - pad && f.vx > 0) {
+                f.x = W - pad;
+                f.vx = -f.vx * 0.25f;
+            }
+        }
+
         bool gone = f.y > H + 30 || f.x < -500 || f.x > W + 500;
         if (!gone && (f.z > 0.62f || f.kind == FLAKE_CHUNK) && f.y > prevY)
             gone = TryLand(f, prevX, prevY, behind);
+        if (!gone && behind && f.kind != FLAKE_CHUNK) {
+            for (const auto& wi : w.wins)
+                if (!wi.taskbar && wi.rc.contains(f.x, f.y)) { gone = true; break; }
+        }
         if (gone) {
             flakes[i] = flakes.back();
             flakes.pop_back();
@@ -211,9 +248,14 @@ void Snow::Update(float dt, const World& w, POINT cur, bool cursorValid) {
         }
     }
     for (auto& s : surfaces) Relax(s, dt);
+    UpdateSanta(dt, w, cur, cursorValid);
+    UpdateGifts(dt, w);
+    UpdateStickmen(dt, w, cur, cursorValid);
 }
 
 bool Snow::VisibleMotion() const {
+    if (santa_.active || santa_.sparkleCount > 0) return true;
+    if (!stickmen_.empty() || !stickBalls_.empty() || !gifts_.empty()) return true;
     const bool falling = Cfg().showFalling;
     for (const auto& f : flakes)
         if (falling || f.kind == FLAKE_CHUNK || f.kind == FLAKE_SLIDE) return true;
@@ -221,7 +263,8 @@ bool Snow::VisibleMotion() const {
 }
 
 bool Snow::Idle() const {
-    if (!flakes.empty()) return false;
+    if (!flakes.empty() || santa_.active || santa_.sparkleCount > 0) return false;
+    if (!stickmen_.empty() || !stickBalls_.empty() || !gifts_.empty() || !miniSnowmen_.empty()) return false;
     for (const auto& s : surfaces)
         for (float v : s.h)
             if (v > 0.2f) return false;

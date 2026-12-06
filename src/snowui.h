@@ -74,6 +74,7 @@ private:
     HWND hwnd_ = nullptr;
     Handler onEvent_;
     bool popup_ = false;
+    bool acrylic_ = false;
     POINT anchor_ = {};
     float w_ = 0, h_ = 0, scale_ = 1;
     std::wstring title_, subtitle_;

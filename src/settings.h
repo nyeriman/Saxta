@@ -6,7 +6,7 @@ enum SnowMode { MODE_ON_TOP = 0, MODE_BEHIND = 1 };
 struct Settings {
     bool enabled         = true;
     bool showFalling     = true; // off: drifts still build up, falling snow is hidden
-    int  mode            = MODE_ON_TOP;
+    int  mode            = MODE_BEHIND;
     int  intensity       = 45;   // 0..100
     int  fallSpeed       = 40;   // 0..100
     int  angle           = 10;   // -60..60 degrees
@@ -22,6 +22,8 @@ struct Settings {
     bool onWindows       = true;
     bool onTaskbar       = true;
     bool windowLights    = false;
+    bool santaSleigh     = true;
+    bool stickmen        = true;
     bool cursorKnock     = true;
     int  cursorRadius    = 26;   // px
     bool pauseFullscreen = true;

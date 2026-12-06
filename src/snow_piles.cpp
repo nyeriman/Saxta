@@ -68,6 +68,7 @@ void Snow::ComputeOcclusion(Surface& s, const World& w, int zLimit) {
     s.visCeil.assign(s.cells, 1e9f);
     const int y0 = s.top - 1;  // pixel right above the edge, where the snow lies
     for (int k = 0; k < zLimit && k < (int)w.wins.size(); ++k) {
+        if (w.wins[k].transient) continue;
         const RectI& o = w.wins[k].rc;
         if (o.r <= s.left || o.l >= s.left + s.width) continue;
         int c0 = std::max(0, (o.l - s.left) / kCell);
@@ -101,33 +102,14 @@ void Snow::Sync(const World& w) {
     std::vector<Surface> next;
     next.reserve(surfaces.size() + 4);
 
-    // Average snow on windows: popups such as Start and menus start with that much
-    float avgPile = 0;
-    int pileCount = 0;
-    for (const auto& s : surfaces) {
-        if (s.ground || s.cells == 0) continue;
-        float sum = 0;
-        for (float v : s.h) sum += v;
-        if (sum > 0) { avgPile += sum / s.cells; ++pileCount; }
-    }
-    if (pileCount) avgPile /= pileCount;
-
     auto take = [&](uintptr_t key, bool ground, int left, int top, int width, float maxH, int zLimit,
-                    int anchorL, int anchorR, float sc, bool transient) {
+                    int anchorL, int anchorR, float sc) {
         Surface* old = nullptr;
         for (auto& s : surfaces)
             if (s.key == key) { old = &s; break; }
         Surface s;
         if (!old) {
             InitSurface(s, key, ground, left, top, width);
-            if (transient && avgPile > 0) {  // Start and menus live for seconds: give them a light cap right away
-                float level = Clampf(avgPile, 3 * sc, maxH * 0.4f);
-                float wt = Clampf(maxH * 1.2f, 12.0f * sc, 130.0f * sc);
-                for (int c = 0; c < s.cells; ++c) {
-                    float t = std::min(1.0f, std::min(c + 0.5f, s.cells - c - 0.5f) * kCell / wt);
-                    s.h[c] = level * (0.6f + 0.4f * s.cap[c]) * t * t * (3 - 2 * t);
-                }
-            }
         } else if (old->left == left && old->top == top && old->width == width) {
             s = std::move(*old);
         } else {
@@ -151,7 +133,7 @@ void Snow::Sync(const World& w) {
         for (size_t i = 0; i < w.monitors.size(); ++i) {
             const MonitorInfo& m = w.monitors[i];
             take(kGroundKeyBase + i, true, m.rc.l, m.groundY, m.rc.w(), c.pileGround * m.scale, zGround, m.rc.l, m.rc.r,
-                 m.scale, false);
+                 m.scale);
         }
     }
     if (c.onWindows) {
@@ -169,11 +151,12 @@ void Snow::Sync(const World& w) {
             int right = std::min(virtW, wi.rc.r - inset);
             if (right - left < 40) continue;
             float maxH = std::min(c.pileWindows * mon->scale, (float)(wi.rc.t - mon->rc.t));
-            take((uintptr_t)wi.hwnd, false, left, wi.rc.t, right - left, maxH, (int)z, wi.rc.l, wi.rc.r, mon->scale,
-                 wi.transient);
+            take((uintptr_t)wi.hwnd, false, left, wi.rc.t, right - left, maxH, (int)z, wi.rc.l, wi.rc.r, mon->scale);
         }
     }
-    // Windows that are gone (closed or minimized): their snow just disappears
+    // Windows that are gone (closed or minimized): drop their snow to the ground
+    for (const auto& s : surfaces)
+        if (s.key != 0 && !s.ground) ShakeOff(s, 700);
     surfaces = std::move(next);
 }
 
@@ -305,6 +288,17 @@ void Snow::UpdatePlows(float dt) {
 
 void Snow::ClearAll() {
     flakes.clear();
+    balls_.clear();
+    heldBall_ = -1;
+    heldKind_ = HELD_NONE;
+    heldEntityId_ = 0;
+    plows_.clear();
+    santa_.active = false;
+    santa_.sparkleCount = 0;
+    stickmen_.clear();
+    stickBalls_.clear();
+    gifts_.clear();
+    miniSnowmen_.clear();
     for (auto& s : surfaces) std::fill(s.h.begin(), s.h.end(), 0.0f);
     prefilled_ = false;
 }
@@ -336,9 +330,10 @@ void Snow::Relax(Surface& s, float dt) {
         if (d > lim)       { float t = (d - lim) * 0.5f; h[a] -= t; h[a + 1] += t; }
         else if (d < -lim) { float t = (-d - lim) * 0.5f; h[a] += t; h[a + 1] -= t; }
     }
-    // Smoothing: stronger in some places, lumpy in others
+    // Smoothing: stronger in some places, lumpy in others (only within existing snow, so piles don't creep into dry areas)
     const float k = std::min(1.0f, dt * 30.0f) * 0.5f;
     for (int i = 0; i + 1 < n; ++i) {
+        if (h[i] <= 0.3f || h[i + 1] <= 0.3f) continue;
         float f = (h[i] - h[i + 1]) * s.smooth[i] * k;
         h[i] -= f;
         h[i + 1] += f;
@@ -403,6 +398,8 @@ bool Snow::MoveSlide(Flake& f, float dt) {
 
 void Snow::Knock(float dt, POINT cur) {
     const float sc = ScaleAt((float)cur.x, (float)cur.y);
+    const float speed2 = curVx_ * curVx_ + curVy_ * curVy_;
+    if (speed2 < (520.0f * sc) * (520.0f * sc)) return;
     const float r = Cfg().cursorRadius * sc;
     const float m = ChunkMass(sc);
     for (auto& s : surfaces) {
@@ -412,17 +409,18 @@ void Snow::Knock(float dt, POINT cur) {
         int c1 = std::min(s.cells - 1, (int)((cur.x + r - s.left) / kCell));
         float acc = 0;
         for (int c = c0; c <= c1; ++c) {
-            const float hb = s.hideBelow[c];
-            if (s.h[c] <= hb + 0.05f) continue;  // no visible snow in this cell
+            const float hb = s.hideBelow[c], vc = s.visCeil[c];
+            const float visibleTop = std::min(s.h[c], vc);
+            if (visibleTop <= hb + 0.05f) continue;  // no visible snow in this cell
             float cx = s.left + (c + 0.5f) * kCell;
             float dx = cx - cur.x;
             if (std::fabs(dx) >= r) continue;
             float span = std::sqrt(r * r - dx * dx);
-            if (cur.y - span >= s.top - hb) continue;  // cursor is on the window in front, below the visible snow
-            float newH = Clampf(s.top - (cur.y + span), hb, s.h[c]);
-            float removed = s.h[c] - newH;
+            if (cur.y - span >= s.top - hb || cur.y + span <= s.top - vc) continue;  // cursor is on an occluding window
+            float newH = Clampf(s.top - (cur.y + span), hb, visibleTop);
+            float removed = std::min(visibleTop - newH, 3.2f * sc);
             if (removed < 0.05f) continue;
-            s.h[c] = newH;
+            s.h[c] -= removed;
             acc += removed * kCell;
             while (acc >= m) {
                 acc -= m;

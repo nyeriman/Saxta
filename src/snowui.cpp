@@ -5,40 +5,33 @@
 #include <shellscalingapi.h>
 #include <windowsx.h>
 
-static const wchar_t kPanelClass[] = L"Qar.Panel";
-static const wchar_t kPopupClass[] = L"Qar.Flyout";
+static const wchar_t kPanelClass[] = L"Saxta.Panel";
+static const wchar_t kPopupClass[] = L"Saxta.Flyout";
 static constexpr float kPi = 3.14159265f;
 
 static D2D1_COLOR_F Rgb(int r, int g, int b, float a = 1) { return D2D1::ColorF(r / 255.f, g / 255.f, b / 255.f, a); }
 
-static bool SystemUsesDarkTheme() {
-    DWORD light = 1, size = sizeof(light);
-    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                 L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
-    return light == 0;
-}
-
-// Flat palettes: no gradients, one icy accent.
-static Palette MakePalette(bool dark) {
+// Frosted milky-white winter glass palette with crisp icy-blue accents.
+static Palette MakePalette(bool acrylic) {
     Palette p;
-    p.dark = dark;
-    if (dark) {
-        p.bg = Rgb(17, 22, 31);        p.card = Rgb(23, 30, 42);      p.border = Rgb(36, 45, 60);
-        p.text = Rgb(232, 238, 246);   p.dim = Rgb(140, 152, 168);    p.accent = Rgb(106, 174, 245);
-        p.onAccent = Rgb(12, 18, 30);  p.track = Rgb(42, 52, 70);     p.thumb = Rgb(240, 245, 251);
-        p.segBg = Rgb(28, 36, 51);     p.segSel = Rgb(44, 56, 76);    p.hover = Rgb(32, 41, 57);
-        p.flake = Rgb(200, 215, 235, 0.35f);
-        p.hillBack = Rgb(24, 31, 44);  p.hillFront = Rgb(29, 38, 54);
-        p.caption = RGB(17, 22, 31);   p.captionText = RGB(232, 238, 246);
-    } else {
-        p.bg = Rgb(246, 248, 251);     p.card = Rgb(255, 255, 255);   p.border = Rgb(228, 233, 241);
-        p.text = Rgb(28, 36, 48);      p.dim = Rgb(107, 118, 134);    p.accent = Rgb(66, 140, 226);
-        p.onAccent = Rgb(255, 255, 255); p.track = Rgb(226, 232, 240); p.thumb = Rgb(255, 255, 255);
-        p.segBg = Rgb(237, 241, 246);  p.segSel = Rgb(255, 255, 255); p.hover = Rgb(236, 241, 248);
-        p.flake = Rgb(150, 175, 205, 0.45f);
-        p.hillBack = Rgb(234, 239, 246); p.hillFront = Rgb(240, 244, 249);
-        p.caption = RGB(246, 248, 251); p.captionText = RGB(28, 36, 48);
-    }
+    p.dark = false;
+    p.bg = Rgb(242, 248, 255, acrylic ? 0.68f : 1.0f);
+    p.card = Rgb(255, 255, 255, 0.72f);
+    p.border = Rgb(188, 216, 244, 0.88f);
+    p.text = Rgb(20, 38, 60);
+    p.dim = Rgb(84, 110, 140);
+    p.accent = Rgb(44, 134, 230);
+    p.onAccent = Rgb(255, 255, 255);
+    p.track = Rgb(202, 219, 238, 0.90f);
+    p.thumb = Rgb(255, 255, 255);
+    p.segBg = Rgb(218, 233, 249, 0.68f);
+    p.segSel = Rgb(255, 255, 255, 0.96f);
+    p.hover = Rgb(216, 234, 252, 0.76f);
+    p.flake = Rgb(255, 255, 255, 0.88f);
+    p.hillBack = Rgb(210, 230, 250, 0.64f);
+    p.hillFront = Rgb(255, 255, 255, 0.84f);
+    p.caption = RGB(242, 248, 255);
+    p.captionText = RGB(20, 38, 60);
     return p;
 }
 
@@ -57,7 +50,8 @@ bool SnowPanel::Create(const wchar_t* title, float width, float height, Handler 
     onEvent_ = std::move(onEvent);
     popup_ = anchor != nullptr;
     if (anchor) anchor_ = *anchor;
-    pal_ = MakePalette(SystemUsesDarkTheme());
+    acrylic_ = WindowsBuild() >= 22621;
+    pal_ = MakePalette(acrylic_);
 
     static bool registered = false;
     if (!registered) {
@@ -114,16 +108,22 @@ bool SnowPanel::Create(const wchar_t* title, float width, float height, Handler 
     }
 
     DWORD style = popup_ ? WS_POPUP : WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-    DWORD exStyle = popup_ ? WS_EX_TOOLWINDOW | WS_EX_TOPMOST : 0;
+    DWORD exStyle = popup_ ? (WS_EX_TOOLWINDOW | WS_EX_TOPMOST | (!acrylic_ ? WS_EX_LAYERED : 0)) : 0;
     hwnd_ = CreateWindowExW(exStyle, popup_ ? kPopupClass : kPanelClass, title, style, CW_USEDEFAULT, CW_USEDEFAULT,
                             100, 100, nullptr, nullptr, AppInstance(), this);
     if (!hwnd_) return false;
-    // Window chrome in the panel colors (Windows 11; older builds ignore these attributes).
-    BOOL dark = pal_.dark;
+    if (popup_ && !acrylic_) SetLayeredWindowAttributes(hwnd_, 0, 235, LWA_ALPHA);
+    BOOL dark = FALSE;
     DwmSetWindowAttribute(hwnd_, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &dark, sizeof(dark));
+    if (acrylic_) {
+        MARGINS margins = {-1, -1, -1, -1};
+        DwmExtendFrameIntoClientArea(hwnd_, &margins);
+        int backdrop = 3;  // DWMSBT_TRANSIENTWINDOW (Light Acrylic frosted blur)
+        DwmSetWindowAttribute(hwnd_, 38 /*DWMWA_SYSTEMBACKDROP_TYPE*/, &backdrop, sizeof(backdrop));
+    }
     if (popup_) {
         int corners = 2;  // DWMWCP_ROUND
-        COLORREF border = pal_.dark ? RGB(36, 45, 60) : RGB(222, 228, 237);
+        COLORREF border = RGB(190, 218, 244);
         DwmSetWindowAttribute(hwnd_, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/, &corners, sizeof(corners));
         DwmSetWindowAttribute(hwnd_, 34 /*DWMWA_BORDER_COLOR*/, &border, sizeof(border));
     } else {
@@ -193,7 +193,11 @@ void SnowPanel::BuildHills() {
 bool SnowPanel::CreateResources() {
     RECT rc;
     GetClientRect(hwnd_, &rc);
-    if (FAILED(d2d_->CreateHwndRenderTarget(D2D1::RenderTargetProperties(),
+    const D2D1_RENDER_TARGET_PROPERTIES rtp = acrylic_
+        ? D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                                       D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED))
+        : D2D1::RenderTargetProperties();
+    if (FAILED(d2d_->CreateHwndRenderTarget(rtp,
                                             D2D1::HwndRenderTargetProperties(hwnd_, D2D1::SizeU(rc.right, rc.bottom)),
                                             &rt_)))
         return false;
@@ -278,7 +282,8 @@ void SnowPanel::SetSliderFromX(Widget& w, float x) {
 int SnowPanel::HitTest(float x, float y) const {
     for (int i = (int)widgets_.size() - 1; i >= 0; --i) {
         const Widget& w = widgets_[i];
-        if (w.type == W_CARD || w.type == W_TEXT || w.type == W_CAPTION) continue;
+        if (w.type == W_CARD || w.type == W_TEXT || w.type == W_CAPTION || (w.type == W_LINK && w.url.empty()))
+            continue;
         D2D1_RECT_F r = w.rc;
         if (w.type == W_SLIDER) {
             D2D1_RECT_F t = SliderTrack(w);
@@ -312,19 +317,30 @@ void SnowPanel::DrawFlakeIcon(float cx, float cy, float r, D2D1_COLOR_F color, f
 
 void SnowPanel::DrawBackground() {
     rt_->Clear(pal_.bg);
-    for (const PanelFlake& f : flakes_) {
-        D2D1_COLOR_F c = pal_.flake;
-        c.a *= f.a;
-        brush_->SetColor(c);
-        rt_->FillEllipse(D2D1::Ellipse({f.x, f.y}, f.r, f.r), brush_.Get());
+    for (size_t i = 0; i < flakes_.size(); ++i) {
+        const PanelFlake& f = flakes_[i];
+        if (i < 3) {
+            DrawFlakeIcon(f.x, f.y, 4.5f + f.r * 2.2f, Rgb(152, 198, 242, 0.28f * f.a), 1.1f);
+        } else {
+            D2D1_COLOR_F c = pal_.flake;
+            c.a *= f.a;
+            brush_->SetColor(c);
+            rt_->FillEllipse(D2D1::Ellipse({f.x, f.y}, f.r, f.r), brush_.Get());
+        }
     }
     brush_->SetColor(pal_.hillBack);
     rt_->FillGeometry(hillBack_.Get(), brush_.Get());
     brush_->SetColor(pal_.hillFront);
     rt_->FillGeometry(hillFront_.Get(), brush_.Get());
+    brush_->SetColor(Rgb(255, 255, 255, 0.80f));
+    rt_->DrawLine({0.0f, 0.5f}, {w_, 0.5f}, brush_.Get(), 1.0f);
     if (popup_) {
+        brush_->SetColor(Rgb(110, 182, 250, 0.22f));
+        rt_->FillEllipse(D2D1::Ellipse({27, 32}, 13, 13), brush_.Get());
         DrawFlakeIcon(27, 32, 8, pal_.accent, 1.5f);
-        Text(title_, fCard_.Get(), {44, 18, w_ - 16, 46}, pal_.text);
+        Text(title_, fCard_.Get(), {46, 18, w_ - 64, 46}, pal_.text);
+        brush_->SetColor(Rgb(186, 214, 242, 0.55f));
+        rt_->DrawLine({16.0f, 52.0f}, {w_ - 16.0f, 52.0f}, brush_.Get(), 1.0f);
     } else {
         DrawFlakeIcon(42, 48, 13, pal_.accent, 2.0f);
         Text(title_, fTitle_.Get(), {66, 28, w_ - 20, 66}, pal_.text);
@@ -361,8 +377,8 @@ void SnowPanel::DrawWidget(const Widget& w, bool hot) {
                                          r.bottom - r.top, &layout)))
             break;
         layout->SetTextAlignment(w.right ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_LEADING);
-        layout->SetUnderline(hot, {0, (UINT32)w.text.size()});
-        brush_->SetColor(pal_.accent);
+        layout->SetUnderline(hot && !w.url.empty(), {0, (UINT32)w.text.size()});
+        brush_->SetColor(w.url.empty() ? Rgb(74, 134, 202, 0.72f) : pal_.accent);
         rt_->DrawTextLayout({r.left, r.top}, layout.Get(), brush_.Get());
         break;
     }
@@ -398,6 +414,8 @@ void SnowPanel::DrawWidget(const Widget& w, bool hot) {
         rt_->FillRoundedRectangle(sw, brush_.Get());
         brush_->SetColor(pal_.thumb);
         rt_->FillEllipse(D2D1::Ellipse({on ? r.left + 26 : r.left + 10, cy}, 7, 7), brush_.Get());
+        brush_->SetColor(Rgb(176, 204, 234, 0.65f));
+        rt_->DrawEllipse(D2D1::Ellipse({on ? r.left + 26 : r.left + 10, cy}, 7, 7), brush_.Get(), 0.9f);
         Text(w.text, fLabel_.Get(), {r.left + 48, r.top, r.right, r.bottom}, on ? pal_.text : pal_.dim);
         break;
     }
@@ -544,6 +562,11 @@ LRESULT SnowPanel::Handle(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_ACTIVATE:
         if (popup_ && LOWORD(wp) == WA_INACTIVE) PostMessageW(hwnd_, WM_CLOSE, 0, 0);
         return 0;
+    case WM_CAPTURECHANGED:
+        drag_ = -1;
+        pressed_ = -1;
+        Redraw();
+        return 0;
     case WM_MOUSEMOVE: {
         if (drag_ >= 0) {
             SetSliderFromX(widgets_[drag_], mx());
@@ -605,9 +628,10 @@ LRESULT SnowPanel::Handle(UINT msg, WPARAM wp, LPARAM lp) {
             pressed_ = -1;
             ReleaseCapture();
             if (HitTest(mx(), my()) == p) {
-                if (widgets_[p].type == W_LINK)
-                    ShellExecuteW(nullptr, L"open", widgets_[p].url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-                else if (onEvent_)
+                if (widgets_[p].type == W_LINK) {
+                    if (!widgets_[p].url.empty())
+                        ShellExecuteW(nullptr, L"open", widgets_[p].url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+                } else if (onEvent_)
                     onEvent_(widgets_[p].id);  // may close the window
             }
             return 0;

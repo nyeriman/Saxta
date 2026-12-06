@@ -1,39 +1,66 @@
-# Interactive Windows Desktop
+# ❄️ Şaxta — Windows Masaüstü Qış Tətbiqi
 
-Windows 10 və 11 üçün interaktiv masaüstü effektləri tətbiqi. Hədəf davranışda yağan qar yalnız masaüstünün görünən hissələrində görünür. Kiçildilmiş pəncərənin qar ehtiyatı arxa planda artır və pəncərə bərpa olunanda onun üst kənarında görünür.
+**Şaxta**, Windows 10 və 11 masaüstünüzə real vaxtda GPU-sürətləndirilmiş qış atmosferi gətirən yüngül, interaktiv C++17 / Direct2D / DirectComposition tətbiqidir. Yağan qar açıq tətbiqlərin məzmununu örtmədən yalnız görünən masaüstü və pəncərə kənarlarında toplanır; kursorla limitsiz qar topları yarada, Şaxta baba və stickman-lərlə oynaya bilərsiniz.
 
-**Cari vəziyyət.** `v0.1.0-rc.1` yerli baxış namizədidir. Qarın açıq tətbiqlərin üzərində görünməsi bu namizəddə məlum problemdir. Növbəti implementasiya Antigravity-də [desktop davranışının qəbul meyarlarından](ROADMAP.md#növbəti-düzəliş--qarın-görünmə-qaydası) başlayır.
+## 🚀 Yükləmə və işə salma (1 klik)
 
-- [Yol xəritəsi](ROADMAP.md)
-- [Texniki araşdırma və sınaq nəticələri](research/stage-1.md)
-- [Layihədə işləmək üçün qısa qaydalar](AGENTS.md)
+Heç bir əlavə proqram və ya quraşdırma tələb olunmur:
 
-## Git və versiyalar
+1. **GitHub Releases** bölməsindən `Saxta-0.1.0-x64.zip` arxivini yükləyin və çıxarın.
+2. **`Saxta.exe`** faylının üzərinə **iki dəfə klikləyin (double-click)** — tətbiq dərhal işə düşəcək və saatın yanında (sistem tray-də) qar dənəsi işarəsi görünəcək.
+3. Tray işarəsinə klikləyərək şəffaf süd-ağ qış menyusunu açın.
 
-`main` əsas iş tarixçəsidir. Hər işlək addımı qısa və aydın commit ilə qeyd et. Bir neçə commit tələb edən dəyişiklik üçün qısaömürlü branch aç və yoxlamadan sonra `main`-ə birləşdir.
+> **İstəyə bağlı quraşdırma:** Başlat menyusu qısayolu və Windows ilə avtomatik başlatma üçün paketdəki `Saxta-Setup.exe` faylından (və ya `Saxta.exe /install` əmrindən) istifadə edə bilərsiniz. İstənilən vaxt Windows **Installed apps** bölməsindən silmək mümkündür.
 
-`stage-1` araşdırma mərhələsinin sonunu göstərir. İlk quraşdırıla bilən alpha üçün `v0.1.0`, alpha düzəlişləri üçün `v0.1.1` kimi tag-lər istifadə edilir. Buraxılış qeydlərində istifadəçi üçün görünən dəyişiklikləri və məlum məhdudiyyətləri qeyd et.
+## ✨ Əsas xüsusiyyətlər
 
-`research/upstream/` içindəki klonlar yerli araşdırma üçündür. URL-lər və dəqiq commit-lər texniki araşdırmada qeyd olunub. Tətbiqə götürülən upstream kodla birlikdə müvafiq MIT lisenziyası və müəlliflik bildirişi saxlanmalıdır.
+- **Pəncərə arxası ağıllı qar fizikası:** Yağan qar yalnız masaüstünün boş görünən hissələrində görünür. Kiçildilmiş (minimized) pəncərələrin qarı arxa planda yığılmağa davam edir və bərpa olunduqda pəncərənin üst kənarında görünür.
+- **Limitsiz və sərhəd xətsiz qar topları:** İstənilən qar yığınının üstünə gəldikdə kursor əl işarəsinə çevrilir. Klikləyib sağa-sola sürüşdürərək limitsiz böyüklükdə qar topları düzəldə, yavaşca buraxaraq qar adamı yığa, yüksəkdən ataraq yerə/pəncərəyə dəyəndə qar parçalarına dağıda bilərsiniz.
+- **Stickman qartopu oyunu və paraşütlər:** Ekranın sağ, sol və orta hissələrində gəzən və yuxarıdan paraşütlə enən stickman-lər qartopu oynayır, mini qar adamları tikir, hədiyyələri götürürlər. Həm mini qar adamlarını, həm də stickman-ləri kursorla tutub başqa yerə (o cümlədən qar toplarının və açıq pəncərə barlarının üstünə) köçürmək olur — yüksəkdən buraxıldıqda və ya pəncərə kənarından tullananda paraşüt açırlar.
+- **Uçan Şaxta baba (`Ctrl+Alt+S`):** Maral qoşqusu ilə uçaraq paraşütlü hədiyyələr atır; üstünə kliklədikdə qığılcım saçır və əlavə hədiyyələr buraxır.
+- **Qartəmizləyən (`Ctrl+Alt+P`) və pəncərə işıqları:** Taskbar boyu qarı kürüyən qartəmizləyən maşın və pəncərə kənarlarında dekorativ bayram işıqları.
+- **Şəffaf ağ-buz qış menyusu & yüksək optimizasiya:** Windows 11 Acrylic effekti, `ID2D1SpriteBatch`, geometri keşləmə, oyun/tam ekran rejimində avtomatik fasilə və **Enerji qənaəti (15 FPS)**.
 
-## Mənbədən yığmaq
+## ⌨️ Qısa idarəetmə
 
-LayerSnow `f31ec8e` bazası `src/` və `res/` qovluqlarındadır. [MIT lisenziyası](LICENSE-LayerSnow) repozitoriyada saxlanılır.
+| Əməliyyat | Nəticə |
+| --- | --- |
+| Tray qar dənəsinə klik | Şəffaf ağ qış menyusunu açır |
+| Qar yığınını klikləyib sürüşdürmək | Limitsiz qar topu yaradır və böyüdür |
+| Qar topu / mini qar adamı / stickman sürükləmə | Yerini dəyişir, yüksəkdən atanda parçalayır və ya paraşütlə endirir |
+| Şaxta baba və ya hədiyyəyə klik | Əlavə hədiyyə buraxır / hədiyyəni partladır |
+| `Ctrl + Alt + S` | Şaxta babanı dərhal çağırır |
+| `Ctrl + Alt + P` | Qartəmizləyəni işə salır |
 
-Portativ LLVM-MinGW yolunu `build.ps1` skriptinə `-Toolchain` ilə ver və layihə kökündən `./build.ps1` çalışdır. Standart alət yolu [build sınağında](research/stage-2-build.md) göstərilib. Çıxış faylı `build/qar/Qar-Setup.exe`-dir.
+## 🛠️ Mənbədən yığmaq (Build)
 
-Yığılmış qarı hər monitorun taskbar xətti boyunca kürümək üçün tray menyusunda **Run snowplow** seç və ya `Ctrl+Alt+P` bas.
+Tələblər: Windows 10/11 (x64) və portativ LLVM-MinGW (`build/stage2/llvm-mingw-20261202-ucrt-x86_64`).
 
-Pəncərələrin üst kənarlarına dekorativ işıqlar əlavə etmək üçün Qar ayarlarında **Decorative window lights** seçimini aktiv et.
+```powershell
+# Yalnız Saxta.exe və Saxta-Setup.exe qurmaq üçün:
+.\build.ps1
 
-Qar topu düzəltmək üçün tray menyusunda **Toggle snowball mode** seç və ya `Ctrl+Alt+B` bas. Drift üzərində sol düyməni basıb qarı yığ, topu sürüklə və burax. Kiçik topları böyük topların üstündən buraxaraq üç mərtəbəli qar adamı düzəlt. Sağ klik və ya `Ctrl+Alt+B` rejimi bağlayır.
+# GitHub buraxılış ZIP arxivini (Saxta-0.1.0-x64.zip) hazırlamaq üçün:
+.\build.ps1 -Package
+```
 
-**Energy saver (15 FPS)** render tezliyini 15 FPS ilə məhdudlaşdırır. Sessiyanın ekranı sönəndə Qar renderi dayandırır və ekran açılanda avtomatik davam edir.
+Hazır fayllar `build/qar/` qovluğunda (`Saxta.exe`, `Saxta-Setup.exe`, `Saxta-0.1.0-x64.zip`) yaradılır.
 
-## Alpha paketi
+## 📦 GitHub repozitoriyasına yükləmə
 
-`Qar-Setup.exe` istifadəçi hesabına quraşdırma pəncərəsini açır. Quraşdırmadan yoxlamaq üçün `Qar-Setup.exe /portable` çalışdır. Quraşdırılmış nüsxəni Windows-un **Installed apps** bölməsindən silmək olar. Parametrlərin silinməsi uninstall pəncərəsində ayrıca seçimdir.
+Layihədə `.gitignore` faylı `build/` və yerli araşdırma qovluqlarını istisna edir. GitHub-da yeni repo yaradıb push etmək üçün:
 
-`./build.ps1 -Package` setup faylını, bu təlimatı və MIT bildirişini ZIP arxivinə yığır və arxivin SHA-256 dəyərini göstərir.
+```powershell
+git init
+git add .
+git commit -m "Release Saxta v0.1.0"
+git branch -M main
+git remote add origin https://github.com/<istifadeci-adin>/<repo-adi>.git
+git push -u origin main
+```
 
-Build və sınaqların əhatəsi [yoxlama qeydlərində](research/stage-2-build.md) göstərilib.
+Buraxılış yaratdıqdan sonra `Saxta-0.1.0-x64.zip` faylını GitHub Releases-ə əlavə edə və istəsəniz [src/common.h](src/common.h#L24) faylınızdakı `APP_REPO` sabitini öz repo ünvanınızla yeniləyə bilərsiniz.
+
+## 📄 Lisenziya və istinadlar
+
+Layihənin nüvəsi LayerSnow (`f31ec8e`) bazası üzərində qurulub; MIT lisenziyası və müəlliflik bildirişi [LICENSE-LayerSnow](LICENSE-LayerSnow) faylında qorunur. Yol xəritəsi və texniki ölçmələr: [ROADMAP.md](ROADMAP.md), [research/stage-1.md](research/stage-1.md), [research/stage-2-build.md](research/stage-2-build.md).

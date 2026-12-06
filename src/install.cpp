@@ -9,7 +9,7 @@
 #include <shlobj.h>
 #include <shobjidl.h>
 
-static const wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" APP_NAME;
+static const wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" APP_SLUG;
 
 static std::wstring KnownFolder(REFKNOWNFOLDERID id) {
     PWSTR p = nullptr;
@@ -20,12 +20,12 @@ static std::wstring KnownFolder(REFKNOWNFOLDERID id) {
 
 std::wstring InstallDir() {
     const auto base = KnownFolder(FOLDERID_LocalAppData);
-    return base.empty() ? L"" : base + L"\\Programs\\" APP_NAME;
+    return base.empty() ? L"" : base + L"\\Programs\\" APP_SLUG;
 }
-std::wstring InstalledExe() { return InstallDir() + L"\\" APP_NAME L".exe"; }
+std::wstring InstalledExe() { return InstallDir() + L"\\" APP_SLUG L".exe"; }
 static std::wstring UninstallerExe() { return InstallDir() + L"\\uninstall.exe"; }
-static std::wstring StartMenuDir() { return KnownFolder(FOLDERID_Programs) + L"\\" APP_NAME; }
-static std::wstring DesktopLink() { return KnownFolder(FOLDERID_Desktop) + L"\\" APP_NAME L".lnk"; }
+static std::wstring StartMenuDir() { return KnownFolder(FOLDERID_Programs) + L"\\" APP_SLUG; }
+static std::wstring DesktopLink() { return KnownFolder(FOLDERID_Desktop) + L"\\" APP_SLUG L".lnk"; }
 
 bool IsInstalledCopy() { return _wcsicmp(ExePath().c_str(), InstalledExe().c_str()) == 0; }
 
@@ -55,10 +55,10 @@ static bool CreateLink(const std::wstring& link, const std::wstring& target, con
 
 static void RemoveStartMenu() {
     std::wstring dir = StartMenuDir();
-    DeleteFileW((dir + L"\\" APP_NAME L".lnk").c_str());
-    DeleteFileW((dir + L"\\Uninstall " APP_NAME L".lnk").c_str());
+    DeleteFileW((dir + L"\\" APP_SLUG L".lnk").c_str());
+    DeleteFileW((dir + L"\\Uninstall " APP_SLUG L".lnk").c_str());
     RemoveDirectoryW(dir.c_str());
-    DeleteFileW((KnownFolder(FOLDERID_Programs) + L"\\" APP_NAME L".lnk").c_str());  // shortcut from older versions
+    DeleteFileW((KnownFolder(FOLDERID_Programs) + L"\\" APP_SLUG L".lnk").c_str());  // shortcut from older versions
 }
 
 static void RegStr(HKEY k, const wchar_t* name, const std::wstring& v) {
@@ -89,8 +89,8 @@ static std::wstring DoInstall(bool autostart, bool desktop) {
     RemoveStartMenu();
     SHCreateDirectoryExW(nullptr, StartMenuDir().c_str(), nullptr);
     const auto menu = StartMenuDir();
-    if (!CreateLink(menu + L"\\" APP_NAME L".lnk", exe) ||
-        !CreateLink(menu + L"\\Uninstall " APP_NAME L".lnk", unins))
+    if (!CreateLink(menu + L"\\" APP_SLUG L".lnk", exe) ||
+        !CreateLink(menu + L"\\Uninstall " APP_SLUG L".lnk", unins))
         return std::wstring(Tr(S_INSTALL_ERROR)) + L"\n" + menu;
     if (desktop) {
         if (!CreateLink(DesktopLink(), exe)) return std::wstring(Tr(S_INSTALL_ERROR)) + L"\n" + DesktopLink();
@@ -104,7 +104,7 @@ static std::wstring DoInstall(bool autostart, bool desktop) {
         RegStr(k, L"DisplayName", Tr(S_TRAY_TIP));
         RegStr(k, L"DisplayVersion", APP_VERSION);
         RegStr(k, L"Publisher", APP_AUTHOR);
-        RegStr(k, L"URLInfoAbout", APP_REPO);
+        if (APP_REPO[0] != L'\0') RegStr(k, L"URLInfoAbout", APP_REPO);
         RegStr(k, L"DisplayIcon", exe + L",0");
         RegStr(k, L"InstallLocation", dir);
         RegStr(k, L"UninstallString", L"\"" + unins + L"\"");
@@ -144,7 +144,7 @@ static void ScheduleFolderRemoval() {
     const UINT count = GetSystemDirectoryW(system, MAX_PATH);
     if (!count || count >= MAX_PATH) return;
     const std::wstring cmdExe = std::wstring(system) + L"\\cmd.exe";
-    wchar_t cmd[] = L"cmd.exe /d /c ping 127.0.0.1 -n 3 >nul & del /f /q \"" APP_NAME L".exe\" uninstall.exe & cd .. && rd \"" APP_NAME L"\"";
+    wchar_t cmd[] = L"cmd.exe /d /c ping 127.0.0.1 -n 3 >nul & del /f /q \"" APP_SLUG L".exe\" uninstall.exe & cd .. && rd \"" APP_SLUG L"\"";
     STARTUPINFOW si = {sizeof(si)};
     PROCESS_INFORMATION pi = {};
     if (CreateProcessW(cmdExe.c_str(), cmd, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, dir.c_str(), &si, &pi)) {
@@ -231,7 +231,7 @@ int RunInstaller(bool quiet) {
         p.AddToggle({40, 354, 484, 382}, Tr(S_DESKTOP_LINK), d.first, d.second);
         p.AddToggle({40, 384, 484, 412}, Tr(S_RUN_AFTER), r.first, r.second);
         p.AddText({42, 420, 200, 444}, Tr(S_LANGUAGE));
-        p.AddSegment({220, 416, 484, 444}, {kLangCodes[0], kLangCodes[1], kLangCodes[2], kLangCodes[3]},
+        p.AddSegment({220, 416, 484, 444}, {kLangCodes[0], kLangCodes[1], kLangCodes[2], kLangCodes[3], kLangCodes[4]},
                      [] { return CurrentLang(); }, [](int v) { Cfg().lang = v; });
         p.AddCaption({24, 466, 240, 484}, Tr(S_AUTHOR));
         p.AddLink({24, 486, 240, 506}, Tr(S_STAR_GITHUB), APP_REPO);
@@ -257,7 +257,7 @@ int RunInstaller(bool quiet) {
                     ShellExecuteW(nullptr, L"open", InstalledExe().c_str(), L"/welcome", InstallDir().c_str(),
                                   SW_SHOWNORMAL);
                 else
-                    MessageBoxW(p.Hwnd(), Tr(S_INSTALL_DONE), L"Qar", MB_OK | MB_ICONINFORMATION);
+                    MessageBoxW(p.Hwnd(), Tr(S_INSTALL_DONE), APP_NAME, MB_OK | MB_ICONINFORMATION);
                 PostMessageW(p.Hwnd(), WM_CLOSE, 0, 0);
             }
         };
